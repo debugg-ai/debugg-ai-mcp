@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — `browser_session`: step through a local Chrome, servers do the page understanding
+- New tool `browser_session` (`open` / `act` / `observe` / `close` / `list`). `act` runs up to 20 steps per call (navigate, click, type, press, select, wait_for, scroll, screenshot, evaluate, back, reload) and returns a minimal delta; `observe` returns the server-computed page view with stable element refs to use in `act` (`fast:true` = cheap local facts only). `credentialRef` is resolved locally; type it with `{{cred:password}}`. Sessions idle out after 10 minutes, at most 3 open, navigation limited to `allowedDomains`. Needs the backend executor routes (`EXECUTORS_LOCAL_ENABLED`).
+
+### Added — local-dev runs are tagged and saved to the project
+- Every run started by `check_app_in_browser`, `probe_page`, `trigger_crawl` and `browser_session` carries `devRun` (origin `mcp-dev`, repo, branch, commit, machine, agent, localhost vs deployed). The project's Functional Tests page has a Dev tab listing them (with Promote to test); they are excluded from production verdict numbers. `DEBUGGAI_AGENT_LABEL` names the agent.
+
+### Added — `userChrome`: opt-in run on a copy of your real Chrome profile
+- `userChrome: "Default"` (or a profile display name) on `probe_page`, `check_app_in_browser` and `browser_session` open runs on a throwaway copy of that Chrome profile's login state (deleted after the run; the real profile is only read). Never the default, never implied by `useProfile`; requires `allowedDomains`.
+
 ### Added — credentialRef (secrets never as parameters)
 - `credentialRef` (`env:NAME` or `simpli:<vault-env>/<KEY>`) is accepted wherever a `password` is: `check_app_in_browser` (top level, `auth`, `loginCredentials[]`), `trigger_crawl`, and `environment` create/add/updateCredentials. It is resolved on the machine running the MCP at call time (env var, or `simpli exchange`), used as the password, and scrubbed from tool output, errors and logs. Stdio only: refused on the HTTP transport; `env:DEBUGGAI_*` is refused.
 
