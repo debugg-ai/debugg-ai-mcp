@@ -68,9 +68,23 @@ async function open(input: Extract<BrowserSessionInput, { action: 'open' }>): Pr
   });
   run.begin();
   const rec = addSession({ serverSessionId: run.sessionId, run, idleTtlMs: input.idleTimeoutMs, allowedDomains: allowed });
+  await waitUntilAttached(rec.serverSessionId);
   let first: unknown;
   if (input.url) first = await postAct(rec.serverSessionId, [{ action: 'navigate', url: input.url }], 15_000);
   return json({ sessionId: rec.id, projectId: projectId ?? null, allowedDomains: allowed, idleTimeoutMs: rec.idleTtlMs, ...(first ? { first } : {}), next: 'Use act {sessionId, steps} to drive, observe {sessionId} to see the page, close {sessionId} when done.' });
+}
+
+/** The executor attaches asynchronously after begin(); steps queued before that are refused ("session is pending"). */
+async function waitUntilAttached(serverSessionId: string, timeoutMs = 15_000): Promise<void> {
+  const client = await getClient();
+  const end = Date.now() + timeoutMs;
+  for (;;) {
+    const d = await client.tx!.get<{ state?: string }>(`api/v1/executors/sessions/${serverSessionId}`);
+    if (d?.state === 'attached' || d?.state === 'active') return;
+    if (d?.state && !['pending'].includes(d.state)) throw new SessionError(`The browser session ended before it attached (${d.state}).`, 'SESSION_NOT_ATTACHED');
+    if (Date.now() > end) throw new SessionError('The local browser did not attach to the session in time.', 'SESSION_NOT_ATTACHED');
+    await new Promise((r) => setTimeout(r, 250));
+  }
 }
 
 async function postAct(serverSessionId: string, steps: Step[], waitMs?: number): Promise<unknown> {
