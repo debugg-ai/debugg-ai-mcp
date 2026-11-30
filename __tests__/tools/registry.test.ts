@@ -1,12 +1,13 @@
 /**
  * Tool registry composition (epic yg7o6, C4).
- * The surface is exactly 8 action-based tools; the old per-verb tools and the
+ * The surface is exactly 9 action-based tools; the old per-verb tools and the
  * two cut tools (update_project, delete_project) are gone.
  */
 
 import { getTools, getTool } from '../../tools/index.js';
 
 const EXPECTED = [
+  'browser_session',
   'check_app_in_browser',
   'probe_page',
   'trigger_crawl',
@@ -18,7 +19,7 @@ const EXPECTED = [
 ].sort();
 
 describe('tool registry', () => {
-  test('registers exactly the 8 expected tools', () => {
+  test('registers exactly the 9 expected tools', () => {
     const names = getTools().map(t => t.name).sort();
     expect(names).toEqual(EXPECTED);
   });
@@ -103,7 +104,7 @@ describe('tool annotations (epic p7gft)', () => {
 
   test('write-but-not-destructive tools: readOnly:false, destructive:false', () => {
     const a = ann();
-    for (const name of ['project', 'check_app_in_browser', 'trigger_crawl']) {
+    for (const name of ['project', 'check_app_in_browser', 'trigger_crawl', 'browser_session']) {
       expect([name, a[name]!.readOnlyHint]).toEqual([name, false]);
       expect([name, a[name]!.destructiveHint]).toEqual([name, false]);
     }

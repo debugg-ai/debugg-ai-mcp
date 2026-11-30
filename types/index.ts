@@ -98,6 +98,8 @@ export const TestPageChangesInputSchema = z.object({
   fullPageScreenshot: z.boolean().optional(),
   // browser:'local' only: window size, e.g. { width: 390, height: 844 } for a phone layout. Default 1280x800.
   viewport: z.object({ width: z.number().int().min(200).max(4000), height: z.number().int().min(200).max(4000) }).strict().optional(),
+  // OPT-IN ONLY, never the default and never implied by useProfile: run against a throwaway COPY of this machine's real Chrome profile (name or directory, e.g. "Default"). Requires allowedDomains.
+  userChrome: z.string().min(1).max(100).optional(),
   useProfile: z.boolean().optional(),
   allowedDomains: z.array(z.string().min(1)).max(32).optional(),
   // Extra LOCAL origins the run may be redirected to (bead w1os.2) — e.g. an OAuth
@@ -154,6 +156,45 @@ export const TriggerCrawlInputSchema = z.object({
 }).strict();
 
 export type TriggerCrawlInput = z.infer<typeof TriggerCrawlInputSchema>;
+
+// ── browser_session (interactive local browser; the servers do the page understanding) ──
+const BrowserStepSchema = z.object({
+  action: z.enum(['navigate', 'click', 'dblclick', 'type', 'fill', 'press', 'select', 'check', 'uncheck', 'hover', 'scroll', 'wait_for', 'screenshot', 'evaluate', 'back', 'reload']),
+  ref: z.string().min(1).optional(),
+  selector: z.string().min(1).optional(),
+  url: z.string().optional(),
+  text: z.string().optional(),
+  key: z.string().optional(),
+  value: z.string().optional(),
+  direction: z.enum(['up', 'down', 'left', 'right']).optional(),
+  amount: z.number().int().min(1).max(20000).optional(),
+  forText: z.string().optional(),
+  forUrl: z.string().optional(),
+  ms: z.number().int().min(0).max(10000).optional(),
+  expression: z.string().optional(),
+  fullPage: z.boolean().optional(),
+}).strict();
+
+export const BrowserSessionInputSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('open'),
+    url: z.preprocess(normalizeUrl, z.string().url()).optional(),
+    allowedDomains: z.array(z.string().min(1)).max(32).optional(),
+    headless: z.boolean().optional(),
+    viewport: z.object({ width: z.number().int().min(200).max(4000), height: z.number().int().min(200).max(4000) }).strict().optional(),
+    useProfile: z.boolean().optional(),
+    userChrome: z.string().min(1).max(100).optional(),
+    credentialRef: z.string().min(1).optional(),
+    environmentId: z.string().uuid().optional(),
+    repoName: z.string().optional(),
+    idleTimeoutMs: z.number().int().min(10_000).max(3_600_000).optional(),
+  }).strict(),
+  z.object({ action: z.literal('act'), sessionId: z.string().min(1), steps: z.array(BrowserStepSchema).min(1).max(20), waitMs: z.number().int().min(0).max(30_000).optional() }).strict(),
+  z.object({ action: z.literal('observe'), sessionId: z.string().min(1), fast: z.boolean().optional(), screenshot: z.boolean().optional(), fullPage: z.boolean().optional() }).strict(),
+  z.object({ action: z.literal('close'), sessionId: z.string().min(1) }).strict(),
+  z.object({ action: z.literal('list') }).strict(),
+]);
+export type BrowserSessionInput = z.infer<typeof BrowserSessionInputSchema>;
 
 // ── New consolidated search schemas (bead ddq) ─────────────────────────────
 // uuid and filter params are mutually exclusive: either look up one thing by
@@ -493,6 +534,8 @@ export const ProbePageInputSchema = z.object({
   headless: z.boolean().default(true),
   // local only: use the MCP-owned persistent profile (log in once) instead of a throwaway one.
   useProfile: z.boolean().default(false),
+  // OPT-IN ONLY, never the default and never implied by useProfile: run against a throwaway COPY of this machine's real Chrome profile (name or directory, e.g. "Default"). Requires allowedDomains.
+  userChrome: z.string().min(1).max(100).optional(),
   // local + useProfile + headless:false only: keep the window open this long so the user can sign in once.
   loginWindowMs: z.number().int().min(1000).max(600000).optional(),
   // local + useProfile: domains (and subdomains) the session may navigate to. Required unless the server owner set DEBUGGAI_PROFILE_ALLOWED_DOMAINS.

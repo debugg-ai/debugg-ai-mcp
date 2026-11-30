@@ -114,6 +114,10 @@ export function buildProbePageTool(): Tool {
           type: 'boolean',
           description: "browser:'local' only. Default true. false opens a visible Chrome window.",
         },
+        userChrome: {
+          type: 'string',
+          description: "OPT-IN, only when the user explicitly asks: browser:'local' on a throwaway COPY of the user's real Chrome profile (directory name like 'Default' or its display name). Needs allowedDomains. Never the default; never implied by useProfile. The copy is deleted after the run.",
+        },
         useProfile: {
           type: 'boolean',
           description: "browser:'local' only. Default false (fresh throwaway profile). true uses the MCP-owned persistent profile (~/.debugg-ai/chrome-profile, never your everyday Chrome profile), so pages you signed into there are captured logged-in. Sign in once with headless:false plus loginWindowMs. Captures from it never leave the machine.",

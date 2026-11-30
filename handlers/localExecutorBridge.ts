@@ -81,10 +81,10 @@ export function planRequiredFromError(err: unknown, mode: 'local' | 'remote' = '
  * installed, the server is not the hosted one, or the call asks for something only local can do
  * (useProfile); otherwise the cloud browser.
  */
-export function chooseBrowser(input: Pick<TestPageChangesInput, 'browser' | 'useProfile'>, env?: { chrome?: boolean; hosted?: boolean }): { mode: 'local' | 'remote'; auto: boolean } {
+export function chooseBrowser(input: Pick<TestPageChangesInput, 'browser' | 'useProfile'> & { userChrome?: string }, env?: { chrome?: boolean; hosted?: boolean }): { mode: 'local' | 'remote'; auto: boolean } {
   if (input.browser === 'local') return { mode: 'local', auto: false };
   if (input.browser === 'remote') return { mode: 'remote', auto: false };
-  if (input.useProfile) return { mode: 'local', auto: false }; // a profile only exists on this machine
+  if (input.useProfile || input.userChrome) return { mode: 'local', auto: false }; // a profile only exists on this machine
   const hosted = env?.hosted ?? !localBrowserEnabled();
   const chrome = env?.chrome ?? !!findChrome();
   return hosted || !chrome ? { mode: 'remote', auto: false } : { mode: 'local', auto: true };
@@ -93,7 +93,7 @@ export function chooseBrowser(input: Pick<TestPageChangesInput, 'browser' | 'use
 export function localAllowedDomains(input: TestPageChangesInput, startUrl: string, credentialHosts: string[] = []): string[] {
   const startHost = (() => { try { return new URL(startUrl).hostname; } catch { return ''; } })();
   const extra = (input.extraOrigins ?? []).map((o) => { try { return new URL(/^\d+$/.test(o) ? `http://localhost:${o}` : o).hostname; } catch { return ''; } });
-  if (input.useProfile) return resolveAllowedDomains(input.allowedDomains);
+  if (input.useProfile || input.userChrome) return resolveAllowedDomains(input.allowedDomains); // a real-cookie session may only visit what was named
   return [...new Set([startHost, ...(input.allowedDomains ?? []), ...extra, ...credentialHosts].filter(Boolean))];
 }
 
@@ -175,7 +175,7 @@ export async function prepareLocalRun(args: {
   // Mutable on purpose: stored credentials are decrypted into it once the session exists.
   const liveSecrets: Record<string, string> = { ...secrets };
   const keys = generateSessionKeys();
-  const runnerP = OpRunner.open({ allowedDomains: allowed, headless, useProfile: !!input.useProfile, secrets: liveSecrets, screenshots: screenshotsMode, signal, viewport: input.viewport });
+  const runnerP = OpRunner.open({ allowedDomains: allowed, headless, useProfile: !!input.useProfile, userChrome: input.userChrome, secrets: liveSecrets, screenshots: screenshotsMode, signal, viewport: input.viewport });
   runnerP.catch(() => {});
   let created: CreateSessionResponse;
   try {
@@ -203,7 +203,7 @@ export async function prepareLocalRun(args: {
     throw err;
   }
   const runner = await runnerP;
-  mergeServerAllowedDomains(allowed, created.allowedDomains, !!input.useProfile);
+  mergeServerAllowedDomains(allowed, created.allowedDomains, !!input.useProfile || !!input.userChrome);
   if (created.captureMode === 'cloud' || created.captureMode === 'local_only') runner.setCaptureMode(created.captureMode);
   if (typeof created.headless === 'boolean' && created.headless !== (headless !== false)) {
     logger.warn(`Server runs this session with headless=${created.headless}; the local browser was already launched with headless=${headless !== false}.`);
@@ -244,7 +244,7 @@ export async function prepareLocalRun(args: {
           executor_version: 'debugg-ai-mcp',
           ops_supported: OpRunner.supportedOps(),
           browser: { name: 'chrome', headless },
-          profile: input.useProfile ? 'mcp_owned' : 'ephemeral',
+          profile: input.useProfile || input.userChrome ? 'mcp_owned' : 'ephemeral',
           credential_labels: Object.keys(liveSecrets),
         },
       }).catch((err) => { logger.warn(`local executor session failed: ${err instanceof Error ? err.message : err}`); return { ended: 'lease_lost' as SessionEnd, commandsRun: 0 }; });

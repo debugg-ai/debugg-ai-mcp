@@ -17,6 +17,7 @@ export async function localProbe(input: ProbePageInput, context: ToolContext): P
         url: t.url,
         headless: input.headless,
         useProfile: input.useProfile,
+        userChrome: input.userChrome,
         loginWindowMs: input.loginWindowMs,
         allowedDomains: input.allowedDomains,
         waitForSelector: t.waitForSelector,
