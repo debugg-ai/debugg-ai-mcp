@@ -7,6 +7,7 @@ import { buildProjectTool, buildValidatedProjectTool } from './project.js';
 import { buildEnvironmentTool, buildValidatedEnvironmentTool } from './environment.js';
 import { buildExecutionsTool, buildValidatedExecutionsTool } from './executions.js';
 import { buildTestSuiteTool, buildValidatedTestSuiteTool } from './testSuite.js';
+import { buildBrowserSessionTool, buildValidatedBrowserSessionTool } from './browserSession.js';
 import { buildTestCaseTool, buildValidatedTestCaseTool } from './testCase.js';
 import { ProjectContext, resolveProjectContext } from '../services/projectContext.js';
 
@@ -51,6 +52,7 @@ export function initTools(ctx: ProjectContext | null): void {
   const tools: Tool[] = [
     buildTestPageChangesTool(ctx),
     buildProbePageTool(),
+    buildBrowserSessionTool(),
     buildTriggerCrawlTool(ctx),
     buildProjectTool(),
     buildEnvironmentTool(),
@@ -61,6 +63,7 @@ export function initTools(ctx: ProjectContext | null): void {
   const validated: ValidatedTool[] = [
     buildValidatedTestPageChangesTool(ctx),
     buildValidatedProbePageTool(),
+    buildValidatedBrowserSessionTool(),
     buildValidatedTriggerCrawlTool(ctx),
     buildValidatedProjectTool(),
     buildValidatedEnvironmentTool(),

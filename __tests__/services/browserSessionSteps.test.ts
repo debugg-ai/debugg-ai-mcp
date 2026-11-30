@@ -1,0 +1,23 @@
+import { describe, test, expect } from '@jest/globals';
+import { toServerStep, StepError } from '../../services/browserSession/steps.js';
+
+describe('browser session steps', () => {
+  test('maps friendly actions to executor ops', () => {
+    expect(toServerStep({ action: 'navigate', url: 'http://localhost:3000' })).toEqual({ op: 'goto', args: { url: 'http://localhost:3000' } });
+    expect(toServerStep({ action: 'click', ref: 'e3' })).toEqual({ op: 'click', target: { ref: 'e3' } });
+    expect(toServerStep({ action: 'type', selector: '#pw', text: '{{cred:password}}' })).toEqual({ op: 'fill', target: { selector: '#pw' }, args: { value: '{{cred:password}}' } });
+    expect(toServerStep({ action: 'select', ref: 'e1', value: 'us' }).op).toBe('select_option');
+    expect(toServerStep({ action: 'back' })).toEqual({ op: 'back' });
+  });
+  test('wait_for variants', () => {
+    expect(toServerStep({ action: 'wait_for', forText: 'Welcome' }).op).toBe('wait_for_function');
+    expect(toServerStep({ action: 'wait_for', selector: '#x' })).toEqual({ op: 'wait_for_selector', target: { selector: '#x' } });
+    expect(JSON.stringify(toServerStep({ action: 'wait_for', ms: 99999 }))).toContain('10000');
+  });
+  test('rejects incomplete steps', () => {
+    expect(() => toServerStep({ action: 'click' })).toThrow(StepError);
+    expect(() => toServerStep({ action: 'navigate' })).toThrow(StepError);
+    expect(() => toServerStep({ action: 'press' })).toThrow(StepError);
+    expect(() => toServerStep({ action: 'wait_for' })).toThrow(StepError);
+  });
+});

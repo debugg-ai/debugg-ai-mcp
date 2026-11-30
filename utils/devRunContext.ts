@@ -5,6 +5,7 @@
  * commit, machine, agent and the target kind.
  */
 import os from 'node:os';
+import { execFileSync } from 'node:child_process';
 import { detectLocalGitRef, detectRepoName, type LocalGitRef } from './gitContext.js';
 
 export interface DevRunContext {
@@ -25,8 +26,17 @@ export function targetKindOf(url: string | undefined): 'localhost' | 'deployed' 
   } catch { return 'deployed'; }
 }
 
+/** git worktrees have a .git FILE, so the .git/HEAD reader finds nothing there; ask git itself. */
+function gitRefViaGit(): LocalGitRef {
+  const run = (args: string[]) => { try { return execFileSync('git', args, { encoding: 'utf-8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
+  const branch = run(['rev-parse', '--abbrev-ref', 'HEAD']);
+  const commitSha = run(['rev-parse', 'HEAD']);
+  return { ...(branch && branch !== 'HEAD' ? { branch } : {}), ...(commitSha ? { commitSha } : {}) };
+}
+
 export async function buildDevRunContext(o: { targetUrl?: string; repo?: string | null; gitRef?: LocalGitRef; agent?: string }): Promise<DevRunContext> {
-  const gitRef = o.gitRef ?? await detectLocalGitRef();
+  let gitRef = o.gitRef ?? await detectLocalGitRef();
+  if (!o.gitRef && !gitRef.branch && !gitRef.commitSha) gitRef = gitRefViaGit();
   const repo = o.repo === undefined ? detectRepoName() : o.repo;
   const agent = process.env.DEBUGGAI_AGENT_LABEL || o.agent;
   return {
