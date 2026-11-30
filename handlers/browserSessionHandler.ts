@@ -7,7 +7,8 @@ import { BrowserSessionInput, ToolContext, ToolResponse } from '../types/index.j
 import { config } from '../config/index.js';
 import { DebuggAIServerClient } from '../services/index.js';
 import { prepareLocalRun } from './localExecutorBridge.js';
-import { addSession, closeSession, getSession, listSessions, SessionError } from '../services/browserSession/registry.js';
+import { buildDevRunContext } from '../utils/devRunContext.js';
+import { addSession, closeSession, setCloseHook, getSession, listSessions, SessionError } from '../services/browserSession/registry.js';
 import { StepError, toServerSteps, type Step } from '../services/browserSession/steps.js';
 import { resolveCredentialRef } from '../utils/credentialRef.js';
 import { detectRepoName } from '../utils/gitContext.js';
@@ -21,6 +22,13 @@ async function getClient(): Promise<DebuggAIServerClient> {
   clientP ??= (async () => { const c = new DebuggAIServerClient(config.api.key); await c.init(); return c; })();
   return clientP;
 }
+
+setCloseHook(async (s) => {
+  const client = await getClient();
+  const dev = await buildDevRunContext({ targetUrl: s.allowedDomains[0] ? `http://${s.allowedDomains[0]}` : undefined });
+  const { origin: _origin, targetKind, ...rest } = dev;
+  return client.tx!.post(`api/v1/executors/sessions/${s.serverSessionId}/close`, { devRun: { ...rest, targetKind } });
+});
 
 export async function browserSessionHandler(input: BrowserSessionInput, _ctx: ToolContext): Promise<ToolResponse> {
   try {
@@ -97,5 +105,5 @@ async function observe(input: Extract<BrowserSessionInput, { action: 'observe' }
 async function close(sessionId: string): Promise<ToolResponse> {
   const r = await closeSession(sessionId);
   if (!r) throw new SessionError(`No open browser session "${sessionId}".`, 'SESSION_NOT_FOUND');
-  return json({ closed: sessionId, ended: r.ended, commandsRun: r.commandsRun });
+  return json({ closed: sessionId, ended: r.ended, commandsRun: r.commandsRun, ...(r.recorded ? { recorded: r.recorded } : {}) });
 }

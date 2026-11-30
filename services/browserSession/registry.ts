@@ -28,6 +28,11 @@ export class SessionError extends Error {
 
 const sessions = new Map<string, SessionRecord>();
 
+/** Called before a session's browser is shut down (explicit close or idle timeout): records the run server-side. Best effort. */
+export type CloseHook = (s: SessionRecord) => Promise<unknown>;
+let closeHook: CloseHook | undefined;
+export function setCloseHook(h: CloseHook | undefined): void { closeHook = h; }
+
 export function listSessions(): SessionRecord[] { return [...sessions.values()]; }
 
 export function getSession(id: string): SessionRecord {
@@ -55,12 +60,15 @@ export function addSession(init: { serverSessionId: string; run: LocalRun; idleT
   return s;
 }
 
-export async function closeSession(id: string): Promise<{ ended: string; commandsRun: number } | null> {
+export async function closeSession(id: string): Promise<{ ended: string; commandsRun: number; recorded?: unknown } | null> {
   const s = sessions.get(id);
   if (!s) return null;
   sessions.delete(id);
   if (s.timer) clearTimeout(s.timer);
-  return s.run.end();
+  let recorded: unknown;
+  if (closeHook) { try { recorded = await closeHook(s); } catch { /* recording is best effort, never blocks closing */ } }
+  const ended = await s.run.end();
+  return { ...ended, recorded };
 }
 
 export async function closeAllSessions(): Promise<void> {
