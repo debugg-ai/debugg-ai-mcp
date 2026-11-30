@@ -14,6 +14,7 @@
  * networkSummary attribution accurate.
  */
 
+import { buildDevRunContext } from '../utils/devRunContext.js';
 import {
   ProbePageInput,
   ProbePageResult,
@@ -350,6 +351,7 @@ export async function probePageHandler(
         const contextData: Record<string, any> = {
           targetUrl: firstTargetUrl,
           browserChoice: 'remote', // cloud-browser run: lets the backend apply the plan gate
+          devRun: await buildDevRunContext({ targetUrl: groupTargets[0].url }),
           targets: group.indices.map(i => ({
             url: targetContexts[i].targetUrl ?? input.targets[i].url,
             // Send null (not undefined) for optional fields so the field exists
