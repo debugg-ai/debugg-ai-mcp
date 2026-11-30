@@ -25,7 +25,7 @@ async function getClient(): Promise<DebuggAIServerClient> {
 
 setCloseHook(async (s) => {
   const client = await getClient();
-  const dev = await buildDevRunContext({ targetUrl: s.allowedDomains[0] ? `http://${s.allowedDomains[0]}` : undefined });
+  const dev = await buildDevRunContext({ targetUrl: s.allowedDomains[0] ? `http://${s.allowedDomains[0]}` : undefined, userProfile: s.userProfile });
   const { origin: _origin, targetKind, ...rest } = dev;
   return client.tx!.post(`api/v1/executors/sessions/${s.serverSessionId}/close`, { devRun: { ...rest, targetKind } });
 });
@@ -58,16 +58,19 @@ async function open(input: Extract<BrowserSessionInput, { action: 'open' }>): Pr
   const startUrl = input.url ?? 'about:blank';
   let host: string | undefined;
   try { host = input.url ? new URL(input.url).hostname : undefined; } catch { /* ignore */ }
+  if (input.userChrome && !(input.allowedDomains && input.allowedDomains.length > 0)) {
+    throw new LocalBrowserError('userChrome runs use your real cookies, so allowedDomains is required: name the sites this session may visit.', 'PROFILE_ALLOWLIST_REQUIRED');
+  }
   const allowed = [...new Set([...(input.allowedDomains ?? []), ...(host ? [host] : [])])];
   const repo = input.repoName ?? detectRepoName();
   const projectId = repo ? (await client.findProjectByRepoName(repo).catch(() => null))?.uuid : undefined;
   const abort = new AbortController();
   const run = await prepareLocalRun({
     client, startUrl, secrets, signal: abort.signal, projectId,
-    input: { description: 'interactive session', url: startUrl, headless: input.headless, viewport: input.viewport, useProfile: input.useProfile, allowedDomains: allowed, environmentId: input.environmentId } as never,
+    input: { description: 'interactive session', url: startUrl, headless: input.headless, viewport: input.viewport, useProfile: input.useProfile, userChrome: input.userChrome, allowedDomains: allowed, environmentId: input.environmentId } as never,
   });
   run.begin();
-  const rec = addSession({ serverSessionId: run.sessionId, run, idleTtlMs: input.idleTimeoutMs, allowedDomains: allowed });
+  const rec = addSession({ serverSessionId: run.sessionId, run, idleTtlMs: input.idleTimeoutMs, allowedDomains: allowed, userProfile: input.userChrome });
   await waitUntilAttached(rec.serverSessionId);
   let first: unknown;
   if (input.url) first = await postAct(rec.serverSessionId, [{ action: 'navigate', url: input.url }], 15_000);

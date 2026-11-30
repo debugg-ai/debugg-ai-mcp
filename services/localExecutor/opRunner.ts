@@ -17,6 +17,8 @@ export interface OpRunnerOptions {
   allowedDomains: string[];
   headless?: boolean;
   useProfile?: boolean;
+  /** Opt-in: a throwaway copy of the user's real Chrome profile (name). Needs a non-empty allowlist. */
+  userChrome?: string;
   /** `{{cred:label}}` placeholder values. Substituted locally in fill/type/press args; never echoed or sent. */
   secrets?: Record<string, string>;
   /** local_only: screenshots are written to disk and only a 1x1 PNG goes to the cloud. */
@@ -58,11 +60,11 @@ export class OpRunner {
     if (!localBrowserEnabled()) {
       throw new LocalBrowserError(LOCAL_UNAVAILABLE_MESSAGE, 'LOCAL_BROWSER_DISABLED');
     }
-    const allowed = opts.useProfile ? resolveAllowedDomains(opts.allowedDomains) : opts.allowedDomains;
+    const allowed = opts.useProfile || opts.userChrome ? resolveAllowedDomains(opts.allowedDomains) : opts.allowedDomains;
     if (allowed.length === 0) {
       throw new LocalBrowserError('A local session needs a non-empty domain allowlist (allowedDomains, or DEBUGGAI_PROFILE_ALLOWED_DOMAINS for profile sessions).', 'ALLOWLIST_REQUIRED');
     }
-    const { context, close } = await launch({ headless: opts.headless !== false, useProfile: !!opts.useProfile, viewport: opts.viewport });
+    const { context, close } = await launch({ headless: opts.headless !== false, useProfile: !!opts.useProfile, userChrome: opts.userChrome, viewport: opts.viewport });
     try {
       const r = new OpRunner(context, close, { ...opts, allowedDomains: allowed });
       const vp = opts.viewport ?? { width: 1280, height: 800 };
