@@ -1,0 +1,68 @@
+/**
+ * Live interactive browser sessions held by this MCP process (stdio only: the Chrome is on this machine).
+ * A session = one server ExecutorSession (project-linked) + the local OpRunner polling it
+ * (handlers/localExecutorBridge prepareLocalRun). The server drives page understanding: act/observe are
+ * owner-authed routes on the executors API that enqueue commands to the polling executor.
+ */
+import { randomUUID } from 'node:crypto';
+import type { LocalRun } from '../../handlers/localExecutorBridge.js';
+
+export interface SessionRecord {
+  id: string;
+  serverSessionId: string;
+  run: LocalRun;
+  startedAt: number;
+  lastUsed: number;
+  idleTtlMs: number;
+  allowedDomains: string[];
+  stepsRun: number;
+  timer?: NodeJS.Timeout;
+}
+
+export const DEFAULT_IDLE_TTL_MS = 10 * 60_000;
+export const MAX_SESSIONS = 3;
+
+export class SessionError extends Error {
+  constructor(message: string, public readonly code: string) { super(message); }
+}
+
+const sessions = new Map<string, SessionRecord>();
+
+export function listSessions(): SessionRecord[] { return [...sessions.values()]; }
+
+export function getSession(id: string): SessionRecord {
+  const s = sessions.get(id);
+  if (!s) throw new SessionError(`No open browser session "${id}". It may have idled out (default ${DEFAULT_IDLE_TTL_MS / 60000} min) or been closed; open a new one.`, 'SESSION_NOT_FOUND');
+  s.lastUsed = Date.now();
+  arm(s);
+  return s;
+}
+
+function arm(s: SessionRecord): void {
+  if (s.timer) clearTimeout(s.timer);
+  s.timer = setTimeout(() => { void closeSession(s.id).catch(() => {}); }, s.idleTtlMs);
+  s.timer.unref?.();
+}
+
+export function addSession(init: { serverSessionId: string; run: LocalRun; idleTtlMs?: number; allowedDomains: string[] }): SessionRecord {
+  if (sessions.size >= MAX_SESSIONS) {
+    throw new SessionError(`At most ${MAX_SESSIONS} browser sessions can be open at once; close one first (browser_session {action:"list"}).`, 'TOO_MANY_SESSIONS');
+  }
+  const now = Date.now();
+  const s: SessionRecord = { id: `bs_${randomUUID().slice(0, 8)}`, serverSessionId: init.serverSessionId, run: init.run, startedAt: now, lastUsed: now, idleTtlMs: init.idleTtlMs ?? DEFAULT_IDLE_TTL_MS, allowedDomains: init.allowedDomains, stepsRun: 0 };
+  sessions.set(s.id, s);
+  arm(s);
+  return s;
+}
+
+export async function closeSession(id: string): Promise<{ ended: string; commandsRun: number } | null> {
+  const s = sessions.get(id);
+  if (!s) return null;
+  sessions.delete(id);
+  if (s.timer) clearTimeout(s.timer);
+  return s.run.end();
+}
+
+export async function closeAllSessions(): Promise<void> {
+  await Promise.all([...sessions.keys()].map((id) => closeSession(id).catch(() => null)));
+}

@@ -155,6 +155,44 @@ export const TriggerCrawlInputSchema = z.object({
 
 export type TriggerCrawlInput = z.infer<typeof TriggerCrawlInputSchema>;
 
+// ── browser_session (interactive local browser; the servers do the page understanding) ──
+const BrowserStepSchema = z.object({
+  action: z.enum(['navigate', 'click', 'dblclick', 'type', 'fill', 'press', 'select', 'check', 'uncheck', 'hover', 'scroll', 'wait_for', 'screenshot', 'evaluate', 'back', 'reload']),
+  ref: z.string().min(1).optional(),
+  selector: z.string().min(1).optional(),
+  url: z.string().optional(),
+  text: z.string().optional(),
+  key: z.string().optional(),
+  value: z.string().optional(),
+  direction: z.enum(['up', 'down', 'left', 'right']).optional(),
+  amount: z.number().int().min(1).max(20000).optional(),
+  forText: z.string().optional(),
+  forUrl: z.string().optional(),
+  ms: z.number().int().min(0).max(10000).optional(),
+  expression: z.string().optional(),
+  fullPage: z.boolean().optional(),
+}).strict();
+
+export const BrowserSessionInputSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('open'),
+    url: z.preprocess(normalizeUrl, z.string().url()).optional(),
+    allowedDomains: z.array(z.string().min(1)).max(32).optional(),
+    headless: z.boolean().optional(),
+    viewport: z.object({ width: z.number().int().min(200).max(4000), height: z.number().int().min(200).max(4000) }).strict().optional(),
+    useProfile: z.boolean().optional(),
+    credentialRef: z.string().min(1).optional(),
+    environmentId: z.string().uuid().optional(),
+    repoName: z.string().optional(),
+    idleTimeoutMs: z.number().int().min(10_000).max(3_600_000).optional(),
+  }).strict(),
+  z.object({ action: z.literal('act'), sessionId: z.string().min(1), steps: z.array(BrowserStepSchema).min(1).max(20), waitMs: z.number().int().min(0).max(30_000).optional() }).strict(),
+  z.object({ action: z.literal('observe'), sessionId: z.string().min(1), fast: z.boolean().optional(), screenshot: z.boolean().optional(), fullPage: z.boolean().optional() }).strict(),
+  z.object({ action: z.literal('close'), sessionId: z.string().min(1) }).strict(),
+  z.object({ action: z.literal('list') }).strict(),
+]);
+export type BrowserSessionInput = z.infer<typeof BrowserSessionInputSchema>;
+
 // ── New consolidated search schemas (bead ddq) ─────────────────────────────
 // uuid and filter params are mutually exclusive: either look up one thing by
 // uuid, or filter the collection. Mixing them is ambiguous.

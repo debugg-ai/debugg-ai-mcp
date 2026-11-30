@@ -1,0 +1,29 @@
+import { describe, test, expect, jest, afterEach } from '@jest/globals';
+import { addSession, getSession, closeSession, closeAllSessions, listSessions, MAX_SESSIONS, SessionError } from '../../services/browserSession/registry.js';
+
+const fakeRun = () => ({ sessionId: 'srv-1', begin: jest.fn(), end: jest.fn(async () => ({ ended: 'cancelled' as const, commandsRun: 2 })), finalScreenshot: jest.fn(), finalFacts: jest.fn() }) as never;
+
+afterEach(async () => { await closeAllSessions(); });
+
+describe('browser session registry', () => {
+  test('add, get, close', async () => {
+    const s = addSession({ serverSessionId: 'srv-1', run: fakeRun(), allowedDomains: ['localhost'] });
+    expect(getSession(s.id).serverSessionId).toBe('srv-1');
+    expect(await closeSession(s.id)).toEqual({ ended: 'cancelled', commandsRun: 2 });
+    expect(() => getSession(s.id)).toThrow(SessionError);
+  });
+  test('caps concurrent sessions', () => {
+    for (let i = 0; i < MAX_SESSIONS; i++) addSession({ serverSessionId: `s${i}`, run: fakeRun(), allowedDomains: [] });
+    expect(() => addSession({ serverSessionId: 'x', run: fakeRun(), allowedDomains: [] })).toThrow(/At most/);
+    expect(listSessions()).toHaveLength(MAX_SESSIONS);
+  });
+  test('idle timeout closes the session', async () => {
+    jest.useFakeTimers();
+    const run = fakeRun();
+    const s = addSession({ serverSessionId: 's', run, allowedDomains: [], idleTtlMs: 1000 });
+    await jest.advanceTimersByTimeAsync(1500);
+    jest.useRealTimers();
+    expect((run as unknown as { end: jest.Mock }).end).toHaveBeenCalled();
+    expect(() => getSession(s.id)).toThrow(SessionError);
+  });
+});
