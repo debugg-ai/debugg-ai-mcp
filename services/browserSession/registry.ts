@@ -16,6 +16,8 @@ export interface SessionRecord {
   idleTtlMs: number;
   allowedDomains: string[];
   stepsRun: number;
+  /** Name of the real Chrome profile this session runs a copy of (opt-in), for the run record. */
+  userProfile?: string;
   timer?: NodeJS.Timeout;
 }
 
@@ -49,12 +51,12 @@ function arm(s: SessionRecord): void {
   s.timer.unref?.();
 }
 
-export function addSession(init: { serverSessionId: string; run: LocalRun; idleTtlMs?: number; allowedDomains: string[] }): SessionRecord {
+export function addSession(init: { serverSessionId: string; run: LocalRun; idleTtlMs?: number; allowedDomains: string[]; userProfile?: string }): SessionRecord {
   if (sessions.size >= MAX_SESSIONS) {
     throw new SessionError(`At most ${MAX_SESSIONS} browser sessions can be open at once; close one first (browser_session {action:"list"}).`, 'TOO_MANY_SESSIONS');
   }
   const now = Date.now();
-  const s: SessionRecord = { id: `bs_${randomUUID().slice(0, 8)}`, serverSessionId: init.serverSessionId, run: init.run, startedAt: now, lastUsed: now, idleTtlMs: init.idleTtlMs ?? DEFAULT_IDLE_TTL_MS, allowedDomains: init.allowedDomains, stepsRun: 0 };
+  const s: SessionRecord = { id: `bs_${randomUUID().slice(0, 8)}`, serverSessionId: init.serverSessionId, run: init.run, startedAt: now, lastUsed: now, idleTtlMs: init.idleTtlMs ?? DEFAULT_IDLE_TTL_MS, allowedDomains: init.allowedDomains, stepsRun: 0, userProfile: init.userProfile };
   sessions.set(s.id, s);
   arm(s);
   return s;

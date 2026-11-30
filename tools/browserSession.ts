@@ -41,6 +41,7 @@ export function buildBrowserSessionTool(): Tool {
         headless: { type: 'boolean' },
         viewport: { type: 'object', properties: { width: { type: 'number' }, height: { type: 'number' } }, required: ['width', 'height'], additionalProperties: false },
         useProfile: { type: 'boolean', description: '[open] MCP-owned logged-in profile (never your everyday Chrome).' },
+        userChrome: { type: 'string', description: "[open] OPT-IN, only when the user explicitly asks: run on a throwaway COPY of the user's real Chrome profile (directory name like 'Default' or its display name). Needs allowedDomains. Never the default; never implied by useProfile." },
         credentialRef: { type: 'string', description: '[open] Password pointer, resolved locally.' },
         environmentId: { type: 'string' }, repoName: { type: 'string' },
         idleTimeoutMs: { type: 'number', description: '[open] Idle close, 10s..1h. Default 10 min.' },

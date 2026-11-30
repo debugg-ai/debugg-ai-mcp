@@ -16,6 +16,8 @@ export interface DevRunContext {
   machine: string;
   agent?: string;
   targetKind: 'localhost' | 'deployed';
+  /** Set only for opt-in runs on a copy of the user's real Chrome profile: the profile NAME, never cookies or paths. */
+  userProfile?: string;
 }
 
 export function targetKindOf(url: string | undefined): 'localhost' | 'deployed' {
@@ -34,7 +36,7 @@ function gitRefViaGit(): LocalGitRef {
   return { ...(branch && branch !== 'HEAD' ? { branch } : {}), ...(commitSha ? { commitSha } : {}) };
 }
 
-export async function buildDevRunContext(o: { targetUrl?: string; repo?: string | null; gitRef?: LocalGitRef; agent?: string }): Promise<DevRunContext> {
+export async function buildDevRunContext(o: { targetUrl?: string; repo?: string | null; gitRef?: LocalGitRef; agent?: string; userProfile?: string }): Promise<DevRunContext> {
   let gitRef = o.gitRef ?? await detectLocalGitRef();
   if (!o.gitRef && !gitRef.branch && !gitRef.commitSha) gitRef = gitRefViaGit();
   const repo = o.repo === undefined ? detectRepoName() : o.repo;
@@ -47,5 +49,6 @@ export async function buildDevRunContext(o: { targetUrl?: string; repo?: string 
     machine: os.hostname(),
     ...(agent ? { agent } : {}),
     targetKind: targetKindOf(o.targetUrl),
+    ...(o.userProfile ? { userProfile: o.userProfile } : {}),
   };
 }

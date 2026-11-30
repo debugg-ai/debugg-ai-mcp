@@ -98,6 +98,8 @@ export const TestPageChangesInputSchema = z.object({
   fullPageScreenshot: z.boolean().optional(),
   // browser:'local' only: window size, e.g. { width: 390, height: 844 } for a phone layout. Default 1280x800.
   viewport: z.object({ width: z.number().int().min(200).max(4000), height: z.number().int().min(200).max(4000) }).strict().optional(),
+  // OPT-IN ONLY, never the default and never implied by useProfile: run against a throwaway COPY of this machine's real Chrome profile (name or directory, e.g. "Default"). Requires allowedDomains.
+  userChrome: z.string().min(1).max(100).optional(),
   useProfile: z.boolean().optional(),
   allowedDomains: z.array(z.string().min(1)).max(32).optional(),
   // Extra LOCAL origins the run may be redirected to (bead w1os.2) — e.g. an OAuth
@@ -181,6 +183,7 @@ export const BrowserSessionInputSchema = z.discriminatedUnion('action', [
     headless: z.boolean().optional(),
     viewport: z.object({ width: z.number().int().min(200).max(4000), height: z.number().int().min(200).max(4000) }).strict().optional(),
     useProfile: z.boolean().optional(),
+    userChrome: z.string().min(1).max(100).optional(),
     credentialRef: z.string().min(1).optional(),
     environmentId: z.string().uuid().optional(),
     repoName: z.string().optional(),
@@ -531,6 +534,8 @@ export const ProbePageInputSchema = z.object({
   headless: z.boolean().default(true),
   // local only: use the MCP-owned persistent profile (log in once) instead of a throwaway one.
   useProfile: z.boolean().default(false),
+  // OPT-IN ONLY, never the default and never implied by useProfile: run against a throwaway COPY of this machine's real Chrome profile (name or directory, e.g. "Default"). Requires allowedDomains.
+  userChrome: z.string().min(1).max(100).optional(),
   // local + useProfile + headless:false only: keep the window open this long so the user can sign in once.
   loginWindowMs: z.number().int().min(1000).max(600000).optional(),
   // local + useProfile: domains (and subdomains) the session may navigate to. Required unless the server owner set DEBUGGAI_PROFILE_ALLOWED_DOMAINS.
