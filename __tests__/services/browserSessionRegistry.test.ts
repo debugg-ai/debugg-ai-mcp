@@ -12,6 +12,16 @@ describe('browser session registry', () => {
     expect(await closeSession(s.id)).toEqual({ ended: 'cancelled', commandsRun: 2 });
     expect(() => getSession(s.id)).toThrow(SessionError);
   });
+  test('a failing close hook is reported, never silent, and the browser still closes', async () => {
+    const { setCloseHook } = await import('../../services/browserSession/registry.js');
+    setCloseHook(async () => { throw new Error('boom 500'); });
+    const run = fakeRun();
+    const s = addSession({ serverSessionId: 's', run, allowedDomains: [] });
+    const r = await closeSession(s.id);
+    setCloseHook(undefined);
+    expect(r?.recorded).toEqual({ error: 'boom 500' });
+    expect((run as unknown as { end: jest.Mock }).end).toHaveBeenCalled();
+  });
   test('caps concurrent sessions', () => {
     for (let i = 0; i < MAX_SESSIONS; i++) addSession({ serverSessionId: `s${i}`, run: fakeRun(), allowedDomains: [] });
     expect(() => addSession({ serverSessionId: 'x', run: fakeRun(), allowedDomains: [] })).toThrow(/At most/);

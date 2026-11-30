@@ -54,7 +54,12 @@ export function toServerStep(s: Step): ServerStep {
       if (s.value === undefined) throw new StepError('select needs value.');
       return { op: 'select_option', target, args: { value: s.value } };
     case 'scroll':
-      return { op: 'scroll', ...(target ? { target } : {}), args: { direction: s.direction ?? 'down', amount: s.amount ?? 600 } };
+    {
+      // The executor contract scrolls by dx/dy pixels (not direction/amount).
+      const n = s.amount ?? 600;
+      const dir = s.direction ?? 'down';
+      return { op: 'scroll', ...(target ? { target } : {}), args: { dx: dir === 'right' ? n : dir === 'left' ? -n : 0, dy: dir === 'down' ? n : dir === 'up' ? -n : 0 } };
+    }
     case 'wait_for':
       if (s.forText) return { op: 'wait_for_function', args: { expression: `document.body && document.body.innerText.includes(${JSON.stringify(s.forText)})` } };
       if (s.forUrl) return { op: 'wait_for_function', args: { expression: `location.href.includes(${JSON.stringify(s.forUrl)})` } };
