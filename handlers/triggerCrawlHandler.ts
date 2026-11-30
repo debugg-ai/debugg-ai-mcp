@@ -11,6 +11,7 @@
  * and reports back what happened.
  */
 
+import { buildDevRunContext } from '../utils/devRunContext.js';
 import {
   TriggerCrawlInput,
   ToolResponse,
@@ -263,6 +264,7 @@ export async function triggerCrawlHandler(
     };
     if (projectUuid) contextData.projectId = projectUuid;
     contextData.headless = true; // D7: the MCP always runs headless — no opt-out.
+    contextData.devRun = await buildDevRunContext({ targetUrl: input.url });
     if (typeof input.timeoutSeconds === 'number') contextData.timeoutSeconds = input.timeoutSeconds;
 
     // sentinal-lwtaw.13 (MCP side): the TRIGGER POINT owns the git fact. Attach
