@@ -9,6 +9,11 @@ describe('browser session steps', () => {
     expect(toServerStep({ action: 'select', ref: 'e1', value: 'us' }).op).toBe('select_option');
     expect(toServerStep({ action: 'back' })).toEqual({ op: 'back' });
   });
+  test('scroll maps to dx/dy pixels as the executor contract expects', () => {
+    expect(toServerStep({ action: 'scroll', direction: 'down', amount: 200 })).toEqual({ op: 'scroll', args: { dx: 0, dy: 200 } });
+    expect(toServerStep({ action: 'scroll', direction: 'up' })).toEqual({ op: 'scroll', args: { dx: 0, dy: -600 } });
+    expect(toServerStep({ action: 'scroll', direction: 'left', amount: 50 })).toEqual({ op: 'scroll', args: { dx: -50, dy: 0 } });
+  });
   test('wait_for variants', () => {
     expect(toServerStep({ action: 'wait_for', forText: 'Welcome' }).op).toBe('wait_for_function');
     expect(toServerStep({ action: 'wait_for', selector: '#x' })).toEqual({ op: 'wait_for_selector', target: { selector: '#x' } });
