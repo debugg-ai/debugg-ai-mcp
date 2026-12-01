@@ -19,10 +19,23 @@ export interface SessionRecord {
   /** Name of the real Chrome profile this session runs a copy of (opt-in), for the run record. */
   userProfile?: string;
   timer?: NodeJS.Timeout;
+  /** Tail of the per-session call queue (see runExclusive). */
+  queue?: Promise<unknown>;
 }
 
 export const DEFAULT_IDLE_TTL_MS = 10 * 60_000;
 export const MAX_SESSIONS = 3;
+
+/**
+ * Run `fn` after every earlier call on this session has finished (success or failure). Two act/observe
+ * calls issued together on one session used to race: the second navigation aborted the first and results
+ * came back attributed to the wrong step. Calls on different sessions stay independent.
+ */
+export function runExclusive<T>(s: SessionRecord, fn: () => Promise<T>): Promise<T> {
+  const run = (s.queue ?? Promise.resolve()).then(fn, fn);
+  s.queue = run.catch(() => undefined);
+  return run;
+}
 
 export class SessionError extends Error {
   constructor(message: string, public readonly code: string) { super(message); }
@@ -73,7 +86,10 @@ export async function closeSession(id: string): Promise<{ ended: string; command
     try { recorded = await closeHook(s); } catch (err) { recorded = { error: err instanceof Error ? err.message.slice(0, 300) : String(err).slice(0, 300) }; }
   }
   const ended = await s.run.end();
-  return { ...ended, recorded };
+  // We initiated this close, so the runner seeing its own abort (or the cloud's follow-up cancel) is a normal
+  // end, not a failure; lease_lost / drained keep their reason because those are real problems or server asks.
+  const reason = ended.ended === 'aborted' || ended.ended === 'cancelled' ? 'closed' : ended.ended;
+  return { ...ended, ended: reason, recorded };
 }
 
 export async function closeAllSessions(): Promise<void> {

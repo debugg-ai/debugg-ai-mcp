@@ -116,7 +116,21 @@ export class OpRunner {
   private async actionTarget(cmd: Command): Promise<Locator> {
     const all = this.locator(this.page(cmd), cmd);
     const visible = all.filter({ visible: true });
-    return (await visible.count().catch(() => 0)) > 0 ? visible.first() : all.first();
+    const n = await visible.count().catch(() => 0);
+    if (n === 0) return all.first();
+    if (n === 1) return visible.first();
+    // Several visible matches: forms often carry honeypot fields (same name, moved off-screen, opacity 0 or
+    // zero-sized) that Playwright still calls visible. Prefer the first one a person could actually see.
+    for (let i = 0; i < Math.min(n, 12); i++) {
+      const cand = visible.nth(i);
+      const seen = await cand.evaluate((el) => {
+        const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
+        const inView = r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
+        return r.width > 1 && r.height > 1 && inView && parseFloat(cs.opacity) > 0.01 && cs.visibility !== 'hidden';
+      }).catch(() => false);
+      if (seen) return cand;
+    }
+    return visible.first();
   }
 
   private locator(pg: Page, cmd: Command): Locator {

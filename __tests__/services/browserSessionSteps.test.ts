@@ -5,7 +5,10 @@ describe('browser session steps', () => {
   test('maps friendly actions to executor ops', () => {
     expect(toServerStep({ action: 'navigate', url: 'http://localhost:3000' })).toEqual({ op: 'goto', args: { url: 'http://localhost:3000' } });
     expect(toServerStep({ action: 'click', ref: 'e3' })).toEqual({ op: 'click', target: { ref: 'e3' } });
-    expect(toServerStep({ action: 'type', selector: '#pw', text: '{{cred:password}}' })).toEqual({ op: 'fill', target: { selector: '#pw' }, args: { value: '{{cred:password}}' } });
+    expect(toServerStep({ action: 'fill', selector: '#pw', text: '{{cred:password}}' })).toEqual({ op: 'fill', target: { selector: '#pw' }, args: { value: '{{cred:password}}' } });
+    // type sends real keystrokes (key events), unlike fill which sets the value: sites that listen to key events need it
+    expect(toServerStep({ action: 'type', selector: '#q', text: 'abc' })).toEqual({ op: 'type', target: { selector: '#q' }, args: { text: 'abc' } });
+    expect(toServerStep({ action: 'type', ref: 'e1', value: 'x' })).toEqual({ op: 'type', target: { ref: 'e1' }, args: { text: 'x' } });
     expect(toServerStep({ action: 'select', ref: 'e1', value: 'us' }).op).toBe('select_option');
     expect(toServerStep({ action: 'back' })).toEqual({ op: 'back' });
   });
