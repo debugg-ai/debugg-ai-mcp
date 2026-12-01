@@ -68,7 +68,10 @@ export async function closeSession(id: string): Promise<{ ended: string; command
   sessions.delete(id);
   if (s.timer) clearTimeout(s.timer);
   let recorded: unknown;
-  if (closeHook) { try { recorded = await closeHook(s); } catch { /* recording is best effort, never blocks closing */ } }
+  if (closeHook) {
+    // Recording is best effort and never blocks closing, but a failure must be visible, not silent.
+    try { recorded = await closeHook(s); } catch (err) { recorded = { error: err instanceof Error ? err.message.slice(0, 300) : String(err).slice(0, 300) }; }
+  }
   const ended = await s.run.end();
   return { ...ended, recorded };
 }
