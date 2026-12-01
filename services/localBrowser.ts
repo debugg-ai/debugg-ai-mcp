@@ -143,7 +143,7 @@ export const HEADED_QUIET_ARGS = ['--start-minimized', '--window-position=-32000
 /** Chrome flags that make a cloned everyday profile's cookies readable: Playwright's defaults swap in a mock keychain. */
 export const USER_CHROME_IGNORE_DEFAULT_ARGS = ['--use-mock-keychain', '--password-store=basic'];
 
-export async function launch(opts: { headless: boolean; useProfile: boolean; viewport?: { width: number; height: number }; userChrome?: string }) {
+export async function launch(opts: { headless: boolean; useProfile: boolean; viewport?: { width: number; height: number }; userChrome?: string; allowedDomains?: string[] }) {
   const pw = await loadPlaywright();
   const executablePath = findChrome();
   const base = { headless: opts.headless, ...(opts.headless ? {} : { args: HEADED_QUIET_ARGS }), ...(executablePath ? { executablePath } : { channel: 'chrome' as const }) };
@@ -152,10 +152,15 @@ export async function launch(opts: { headless: boolean; useProfile: boolean; vie
       const { cloneChromeProfile } = await import('./chromeProfileClone.js');
       const clone = cloneChromeProfile(opts.userChrome);
       try {
+        // Chrome discards the copied cookie store when it starts, so read it FIRST and re-add the allowed
+        // domains' cookies (session cookies included) once the browser is up.
+        const { loadUserChromeCookies } = await import('./chromeCookies.js');
+        const cookies = loadUserChromeCookies(path.join(clone.userDataDir, clone.profileDirectory), opts.allowedDomains ?? []);
         const context = await pw.chromium.launchPersistentContext(clone.userDataDir, {
           ...base, args: [...((base as { args?: string[] }).args ?? []), `--profile-directory=${clone.profileDirectory}`],
           ignoreDefaultArgs: USER_CHROME_IGNORE_DEFAULT_ARGS, viewport: opts.viewport ?? { width: 1280, height: 800 },
         });
+        if (cookies.length) await context.addCookies(cookies);
         return { context, close: async () => { try { await context.close(); } finally { clone.cleanup(); } } };
       } catch (err) { clone.cleanup(); throw err; }
     }
@@ -205,7 +210,7 @@ export async function localCapture(o: LocalCaptureOptions): Promise<LocalCapture
     throw new LocalBrowserError('A profile session needs an allowlist of domains it may visit: pass allowedDomains (e.g. ["example.com"]) or have the server owner set DEBUGGAI_PROFILE_ALLOWED_DOMAINS.', 'PROFILE_ALLOWLIST_REQUIRED');
   }
   const timeout = Math.min(Math.max(o.timeoutMs ?? 10000, 1000), 30000);
-  const { context, close } = await launch({ headless: o.headless !== false, useProfile: !!o.useProfile, userChrome: o.userChrome, viewport: o.viewport });
+  const { context, close } = await launch({ headless: o.headless !== false, useProfile: !!o.useProfile, userChrome: o.userChrome, allowedDomains: allowed, viewport: o.viewport });
   const onAbort = () => { void close().catch(() => {}); };
   o.signal?.addEventListener('abort', onAbort, { once: true });
   try {

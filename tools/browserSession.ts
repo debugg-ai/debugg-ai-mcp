@@ -5,7 +5,7 @@ import { WRITES } from './annotations.js';
 
 const DESCRIPTION = `Drive a real Chrome on THIS machine step by step, like Playwright, while the DebuggAI servers do the page understanding. The session stays open between calls. Pass an "action":
   - "open"    {url?, allowedDomains?, headless?, viewport?, useProfile?, credentialRef?, idleTimeoutMs?} → {sessionId}. localhost needs no tunnel. credentialRef ('env:NAME' | 'simpli:<vault-env>/<KEY>') is resolved locally; type it with text "{{cred:password}}" so the secret never enters the transcript.
-  - "act"     {sessionId, steps:[{action: navigate|click|dblclick|type|fill|press|select|check|uncheck|hover|scroll|wait_for|screenshot|evaluate|back|reload, ref|selector, url|text|key|value|...}]} → runs up to 20 steps in one call, stops at the first failure, returns a minimal delta (url change, console errors, failed requests).
+  - "act"     {sessionId, steps:[{action: navigate|click|dblclick|type|fill|press|select|check|uncheck|hover|scroll|wait_for|screenshot|evaluate|back|reload, ref|selector, url | text (fill/type; value also accepted) | value (select) | key (press) | forText/forUrl/ms (wait_for) | expression (evaluate)}]} → runs up to 20 steps in one call, stops at the first failure, returns a minimal delta (url change, console errors, failed requests).
   - "observe" {sessionId, fast?, screenshot?} → the SERVER-computed view of the page: visible text and interactive elements with stable refs to use in act. fast:true returns only the cheap local facts.
   - "close"   {sessionId}   - "list"
 Sessions idle out after 10 minutes. Navigation is limited to allowedDomains (the opened URL's host plus localhost). Stdio MCP only: the browser is on your machine.`;

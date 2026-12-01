@@ -19,6 +19,11 @@ describe('browser session steps', () => {
     expect(toServerStep({ action: 'wait_for', selector: '#x' })).toEqual({ op: 'wait_for_selector', target: { selector: '#x' } });
     expect(JSON.stringify(toServerStep({ action: 'wait_for', ms: 99999 }))).toContain('10000');
   });
+  test('fill/type accept value as an alias for text (callers guess it, as select uses value)', () => {
+    expect(toServerStep({ action: 'fill', ref: 'a0', value: 'x@y.z' })).toEqual({ op: 'fill', target: { ref: 'a0' }, args: { value: 'x@y.z' } });
+    expect(toServerStep({ action: 'fill', ref: 'a0', text: 'a', value: 'b' }).args).toEqual({ value: 'a' });
+    expect(() => toServerStep({ action: 'fill', ref: 'a0' })).toThrow(/text/);
+  });
   test('rejects incomplete steps', () => {
     expect(() => toServerStep({ action: 'click' })).toThrow(StepError);
     expect(() => toServerStep({ action: 'navigate' })).toThrow(StepError);
