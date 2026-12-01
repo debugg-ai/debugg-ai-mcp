@@ -48,7 +48,8 @@ export function toServerStep(s: Step): ServerStep {
     {
       const typed = s.text ?? s.value; // `value` accepted as an alias: select uses it and callers guess it
       if (typed === undefined) throw new StepError(`${s.action} needs text.`);
-      return { op: 'fill', target, args: { value: typed } };
+      // fill sets the value; type sends real keystrokes (pages that listen to key events, masked inputs).
+      return s.action === 'type' ? { op: 'type', target, args: { text: typed } } : { op: 'fill', target, args: { value: typed } };
     }
     case 'press':
       if (!s.key) throw new StepError('press needs key.');
