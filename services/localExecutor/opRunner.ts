@@ -64,7 +64,7 @@ export class OpRunner {
     if (allowed.length === 0) {
       throw new LocalBrowserError('A local session needs a non-empty domain allowlist (allowedDomains, or DEBUGGAI_PROFILE_ALLOWED_DOMAINS for profile sessions).', 'ALLOWLIST_REQUIRED');
     }
-    const { context, close } = await launch({ headless: opts.headless !== false, useProfile: !!opts.useProfile, userChrome: opts.userChrome, viewport: opts.viewport });
+    const { context, close } = await launch({ headless: opts.headless !== false, useProfile: !!opts.useProfile, userChrome: opts.userChrome, allowedDomains: allowed, viewport: opts.viewport });
     try {
       const r = new OpRunner(context, close, { ...opts, allowedDomains: allowed });
       const vp = opts.viewport ?? { width: 1280, height: 800 };
