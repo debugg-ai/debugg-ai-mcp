@@ -190,6 +190,14 @@ URLs are short-lived presigned S3 — refetch the parent execution via `executio
 
 Fires a server-side browser-agent crawl to populate the project's knowledge graph. Localhost URLs tunnel automatically. Returns `{executionId, status, targetUrl, durationMs, outcome?, crawlSummary?, knowledgeGraph?, browserSession?}` with `knowledgeGraph.skipped === false` on successful ingestion. `crawlSummary` and `knowledgeGraph` carry only the keys the backend's crawl / import nodes reported — a missing count is absent, never a filled-in `0`. The `browserSession` block (HAR + console-log URLs, same shape as above) is also present on completed crawls.
 
+#### `browser_session`
+
+Interactive local Chrome you drive step by step (`open` / `observe` / `act` / `close` / `list`), with the
+page described by the DebuggAI servers. State persists across calls, so multi-step flows and sign-in flows
+work in one session. Opt-in `userChrome` runs on a throwaway copy of your real Chrome profile. Stdio only.
+Full guide with examples: [docs/browser-session-guide.md](docs/browser-session-guide.md). Sessions are saved
+as Dev runs in your project on `close`.
+
 #### `probe_page`
 
 **Lightweight no-LLM batch page probe.** Pass 1-20 URLs; each navigates, settles on content (the DOM going quiet, bounded — never on network silence, which a live app never reaches), and returns rendered state — screenshot + page metadata + structured console errors + network summary. No agent loop, no LLM cost, no scenario assertions. Use it for "did I just break /settings?", multi-route smoke after a refactor, CI per-PR sweeps, and quick is-it-up checks where `check_app_in_browser`'s 60-150s agent loop is overkill.
