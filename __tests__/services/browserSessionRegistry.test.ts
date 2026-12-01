@@ -9,8 +9,15 @@ describe('browser session registry', () => {
   test('add, get, close', async () => {
     const s = addSession({ serverSessionId: 'srv-1', run: fakeRun(), allowedDomains: ['localhost'] });
     expect(getSession(s.id).serverSessionId).toBe('srv-1');
-    expect(await closeSession(s.id)).toEqual({ ended: 'cancelled', commandsRun: 2 });
+    expect(await closeSession(s.id)).toEqual({ ended: 'closed', commandsRun: 2 });
     expect(() => getSession(s.id)).toThrow(SessionError);
+  });
+  test('our own close reports closed even when the runner saw aborted/cancelled; real failures keep their reason', async () => {
+    const run = (ended: string) => ({ sessionId: 'x', begin: jest.fn(), end: jest.fn(async () => ({ ended, commandsRun: 1 })), finalScreenshot: jest.fn(), finalFacts: jest.fn() }) as never;
+    for (const [seen, shown] of [['aborted', 'closed'], ['cancelled', 'closed'], ['lease_lost', 'lease_lost'], ['drained', 'drained']]) {
+      const s = addSession({ serverSessionId: 's', run: run(seen), allowedDomains: [] });
+      expect((await closeSession(s.id))?.ended).toBe(shown);
+    }
   });
   test('a failing close hook is reported, never silent, and the browser still closes', async () => {
     const { setCloseHook } = await import('../../services/browserSession/registry.js');
