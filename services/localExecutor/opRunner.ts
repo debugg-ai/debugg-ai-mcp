@@ -107,6 +107,12 @@ export class OpRunner {
    * (a desktop sidebar under a mobile drawer); clicking the first match would wait on the hidden
    * one until timeout (Tandem prod verify: a[href="/plan"] timed out at 390px).
    */
+  /** False only when the field was WIPED (empty though we filled text): masked/reformatted inputs legitimately differ from `want`. True (skip) for non-input targets. */
+  private async fillRetained(loc: Locator, want: string): Promise<boolean> {
+    await new Promise((r) => setTimeout(r, 120));
+    try { return want === '' || (await loc.inputValue({ timeout: 1000 })) !== ''; } catch { return true; }
+  }
+
   private async actionTarget(cmd: Command): Promise<Locator> {
     const all = this.locator(this.page(cmd), cmd);
     const visible = all.filter({ visible: true });
@@ -229,7 +235,20 @@ export class OpRunner {
         return act;
       }
       case 'dblclick': await (await this.actionTarget(cmd)).dblclick({ timeout, force: a.force as boolean | undefined }); return act;
-      case 'fill': await (await this.actionTarget(cmd)).fill(this.sub(a.value ?? a.text), { timeout }); return act;
+      case 'fill': {
+        const loc = await this.actionTarget(cmd);
+        const want = this.sub(a.value ?? a.text);
+        await loc.fill(want, { timeout });
+        // A page that re-renders or redirects right after load can wipe what was typed while fill still
+        // "succeeded". Read the value back (never returned or logged), retry once, then fail loudly.
+        if (!(await this.fillRetained(loc, want))) {
+          await loc.fill(want, { timeout });
+          if (!(await this.fillRetained(loc, want))) {
+            throw new OpError('internal', 'fill_not_retained: the field did not keep the value (the page cleared it, likely a re-render or redirect after load). Wait for the page to settle and fill again.', true);
+          }
+        }
+        return act;
+      }
       case 'type': await (await this.actionTarget(cmd)).pressSequentially(this.sub(a.text ?? a.value), { timeout, delay: (a.delay_ms ?? a.delay) as number | undefined }); return act;
       case 'press': {
         const key = this.sub(a.key);
