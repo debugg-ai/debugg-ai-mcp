@@ -102,7 +102,7 @@ are unaffected either way.
 
 ## Tools
 
-The server exposes **8** tools: three **Browser** tools plus one **action-based** tool per managed entity. The headline tools are `check_app_in_browser` (full AI agent) and `probe_page` (lightweight no-LLM page probe). The rest — `project`, `environment`, `test_suite`, `test_case`, `executions` — each take an `action` discriminator (e.g. `{"action":"list"}`) that selects the operation. Destructive `delete` actions require confirmation (an elicitation prompt where supported, otherwise `confirm: true`).
+The server exposes **9** tools: four **Browser** tools plus one **action-based** tool per managed entity. The headline tools are `check_app_in_browser` (full AI agent) and `probe_page` (lightweight no-LLM page probe). The rest — `project`, `environment`, `test_suite`, `test_case`, `executions` — each take an `action` discriminator (e.g. `{"action":"list"}`) that selects the operation. Destructive `delete` actions require confirmation (an elicitation prompt where supported, otherwise `confirm: true`).
 
 ### Browser
 
@@ -189,6 +189,14 @@ URLs are short-lived presigned S3 — refetch the parent execution via `executio
 #### `trigger_crawl`
 
 Fires a server-side browser-agent crawl to populate the project's knowledge graph. Localhost URLs tunnel automatically. Returns `{executionId, status, targetUrl, durationMs, outcome?, crawlSummary?, knowledgeGraph?, browserSession?}` with `knowledgeGraph.skipped === false` on successful ingestion. `crawlSummary` and `knowledgeGraph` carry only the keys the backend's crawl / import nodes reported — a missing count is absent, never a filled-in `0`. The `browserSession` block (HAR + console-log URLs, same shape as above) is also present on completed crawls.
+
+#### `browser_session`
+
+Interactive local Chrome you drive step by step (`open` / `observe` / `act` / `close` / `list`), with the
+page described by the DebuggAI servers. State persists across calls, so multi-step flows and sign-in flows
+work in one session. Opt-in `userChrome` runs on a throwaway copy of your real Chrome profile. Stdio only.
+Full guide with examples: [docs/browser-session-guide.md](docs/browser-session-guide.md). Sessions are saved
+as Dev runs in your project on `close`.
 
 #### `probe_page`
 
