@@ -73,7 +73,10 @@ export async function closeSession(id: string): Promise<{ ended: string; command
     try { recorded = await closeHook(s); } catch (err) { recorded = { error: err instanceof Error ? err.message.slice(0, 300) : String(err).slice(0, 300) }; }
   }
   const ended = await s.run.end();
-  return { ...ended, recorded };
+  // We initiated this close, so the runner seeing its own abort (or the cloud's follow-up cancel) is a normal
+  // end, not a failure; lease_lost / drained keep their reason because those are real problems or server asks.
+  const reason = ended.ended === 'aborted' || ended.ended === 'cancelled' ? 'closed' : ended.ended;
+  return { ...ended, ended: reason, recorded };
 }
 
 export async function closeAllSessions(): Promise<void> {
