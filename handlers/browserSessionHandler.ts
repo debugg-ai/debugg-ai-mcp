@@ -8,6 +8,7 @@ import { config } from '../config/index.js';
 import { DebuggAIServerClient } from '../services/index.js';
 import { prepareLocalRun } from './localExecutorBridge.js';
 import { buildDevRunContext } from '../utils/devRunContext.js';
+import { resolveSessionProject } from '../services/browserSession/project.js';
 import { addSession, closeSession, setCloseHook, getSession, listSessions, runExclusive, SessionError } from '../services/browserSession/registry.js';
 import { StepError, toServerSteps, type Step } from '../services/browserSession/steps.js';
 import { resolveCredentialRef } from '../utils/credentialRef.js';
@@ -62,8 +63,7 @@ async function open(input: Extract<BrowserSessionInput, { action: 'open' }>): Pr
     throw new LocalBrowserError('userChrome runs use your real cookies, so allowedDomains is required: name the sites this session may visit.', 'PROFILE_ALLOWLIST_REQUIRED');
   }
   const allowed = [...new Set([...(input.allowedDomains ?? []), ...(host ? [host] : [])])];
-  const repo = input.repoName ?? detectRepoName();
-  const projectId = repo ? (await client.findProjectByRepoName(repo).catch(() => null))?.uuid : undefined;
+  const projectId = await resolveSessionProject(input, (r) => client.findProjectByRepoName(r), detectRepoName);
   const abort = new AbortController();
   const run = await prepareLocalRun({
     client, startUrl, secrets, signal: abort.signal, projectId,

@@ -44,6 +44,7 @@ export function buildBrowserSessionTool(): Tool {
         userChrome: { type: 'string', description: "[open] OPT-IN, only when the user explicitly asks: run on a throwaway COPY of the user's real Chrome profile (directory name like 'Default' or its display name). Needs allowedDomains. Never the default; never implied by useProfile." },
         credentialRef: { type: 'string', description: '[open] Password pointer, resolved locally.' },
         environmentId: { type: 'string' }, repoName: { type: 'string' },
+        projectId: { type: 'string', description: '[open] Record this session into this project (uuid). Default: the project of the git repo you run in; with neither, the run is saved without a project and does not show in any project\'s Dev tab.' },
         idleTimeoutMs: { type: 'number', description: '[open] Idle close, 10s..1h. Default 10 min.' },
         steps: { type: 'array', items: step, minItems: 1, maxItems: 20, description: '[act] Steps to run in order.' },
         waitMs: { type: 'number', description: '[act] Max ms to wait for the steps to finish.' },

@@ -187,6 +187,7 @@ export const BrowserSessionInputSchema = z.discriminatedUnion('action', [
     credentialRef: z.string().min(1).optional(),
     environmentId: z.string().uuid().optional(),
     repoName: z.string().optional(),
+    projectId: z.string().uuid().optional(),
     idleTimeoutMs: z.number().int().min(10_000).max(3_600_000).optional(),
   }).strict(),
   z.object({ action: z.literal('act'), sessionId: z.string().min(1), steps: z.array(BrowserStepSchema).min(1).max(20), waitMs: z.number().int().min(0).max(30_000).optional() }).strict(),
