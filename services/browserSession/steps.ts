@@ -45,8 +45,11 @@ export function toServerStep(s: Step): ServerStep {
     case 'click': case 'dblclick': case 'check': case 'uncheck': case 'hover':
       return { op: s.action, target };
     case 'type': case 'fill':
-      if (s.text === undefined) throw new StepError(`${s.action} needs text.`);
-      return { op: 'fill', target, args: { value: s.text } };
+    {
+      const typed = s.text ?? s.value; // `value` accepted as an alias: select uses it and callers guess it
+      if (typed === undefined) throw new StepError(`${s.action} needs text.`);
+      return { op: 'fill', target, args: { value: typed } };
+    }
     case 'press':
       if (!s.key) throw new StepError('press needs key.');
       return { op: 'press', ...(target ? { target } : {}), args: { key: s.key } };

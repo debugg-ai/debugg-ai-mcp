@@ -19,7 +19,7 @@ locally. `localhost` needs no tunnel.
 {"action":"observe","sessionId":"s_1"}
 // -> text + elements, e.g. ref "e3" = email input, "e4" = password input, "e5" = Sign in button
 {"action":"act","sessionId":"s_1","steps":[
-  {"action":"fill","ref":"e3","value":"dev@local.test"},
+  {"action":"fill","ref":"e3","text":"dev@local.test"},
   {"action":"fill","ref":"e4","text":"{{cred:password}}"},
   {"action":"click","ref":"e5"},
   {"action":"wait_for","forUrl":"/dashboard"}
@@ -66,6 +66,10 @@ screenshots), visible in the project's Dev tab and excluded from verdict numbers
 `close` result says so instead of hiding it. A Dev run can be promoted to a saved test from the dashboard.
 
 ## Troubleshooting
+
+- *A fill "succeeds" but the field is empty*: the app re-rendered or redirected after load and wiped it
+  (seen on sign-in pages that bounce through a return URL). `wait_for` `ms` or `forText` until the page
+  settles, then fill, and confirm with an `evaluate` of the input's value.
 
 - *No `playwright-core`/Chrome found*: install Chrome or set `DEBUGGAI_CHROME_PATH`; `playwright-core` is an
   optional dependency.
