@@ -8,7 +8,7 @@ import { config } from '../config/index.js';
 import { DebuggAIServerClient } from '../services/index.js';
 import { prepareLocalRun } from './localExecutorBridge.js';
 import { buildDevRunContext } from '../utils/devRunContext.js';
-import { addSession, closeSession, setCloseHook, getSession, listSessions, SessionError } from '../services/browserSession/registry.js';
+import { addSession, closeSession, setCloseHook, getSession, listSessions, runExclusive, SessionError } from '../services/browserSession/registry.js';
 import { StepError, toServerSteps, type Step } from '../services/browserSession/steps.js';
 import { resolveCredentialRef } from '../utils/credentialRef.js';
 import { detectRepoName } from '../utils/gitContext.js';
@@ -97,13 +97,19 @@ async function postAct(serverSessionId: string, steps: Step[], waitMs?: number):
 
 async function act(input: Extract<BrowserSessionInput, { action: 'act' }>): Promise<ToolResponse> {
   const s = getSession(input.sessionId);
-  const res = await postAct(s.serverSessionId, input.steps as Step[], input.waitMs);
-  s.stepsRun += input.steps.length;
-  return json(res);
+  return runExclusive(s, async () => {
+    const res = await postAct(s.serverSessionId, input.steps as Step[], input.waitMs);
+    s.stepsRun += input.steps.length;
+    return json(res);
+  });
 }
 
 async function observe(input: Extract<BrowserSessionInput, { action: 'observe' }>): Promise<ToolResponse> {
   const s = getSession(input.sessionId);
+  return runExclusive(s, () => observeNow(s, input));
+}
+
+async function observeNow(s: ReturnType<typeof getSession>, input: Extract<BrowserSessionInput, { action: 'observe' }>): Promise<ToolResponse> {
   const content: ToolResponse['content'] = [];
   if (input.fast) {
     content.push({ type: 'text', text: JSON.stringify({ view: 'local', facts: await s.run.finalFacts() }, null, 2) });
