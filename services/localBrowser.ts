@@ -137,6 +137,22 @@ export function ensurePrivateDir(dir: string): void {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
 }
 
+/**
+ * userChrome runs on a COPY of the user's real login. Sites with ROTATING refresh tokens (the DebuggAI app since
+ * 2026-12-01) blacklist the old token when the copy refreshes, which signs the user out of their real browser.
+ * So the copy may never refresh: such requests are refused locally. Its access token keeps working until it
+ * expires; after that the copy is simply signed out, which is harmless.
+ */
+export function isTokenRefreshUrl(rawUrl: string): boolean {
+  let u = rawUrl;
+  try { u = decodeURIComponent(rawUrl); } catch { /* keep raw */ }
+  return /(\/token\/refresh\b|refresh[_-]token)/i.test(u);
+}
+
+export async function installRefreshGuard(context: { route: (m: (u: URL) => boolean, h: (r: { abort: (c?: string) => Promise<void> }) => Promise<void> | void) => Promise<void> }): Promise<void> {
+  await context.route((u) => isTokenRefreshUrl(u.toString()), (route) => route.abort('blockedbyclient'));
+}
+
 /** Headed runs are opt-in; even then keep the window out of the way: off-screen, minimized, no focus grab. */
 export const HEADED_QUIET_ARGS = ['--start-minimized', '--window-position=-32000,-32000', '--no-first-run', '--no-default-browser-check'];
 
@@ -161,6 +177,7 @@ export async function launch(opts: { headless: boolean; useProfile: boolean; vie
           ignoreDefaultArgs: USER_CHROME_IGNORE_DEFAULT_ARGS, viewport: opts.viewport ?? { width: 1280, height: 800 },
         });
         if (cookies.length) await context.addCookies(cookies);
+        await installRefreshGuard(context as never);   // never rotate the real login's refresh token
         return { context, close: async () => { try { await context.close(); } finally { clone.cleanup(); } } };
       } catch (err) { clone.cleanup(); throw err; }
     }
