@@ -46,7 +46,7 @@ with the text `{{cred:password}}`; the secret never enters the transcript or log
 | `useProfile: true` | MCP-owned persistent profile at `~/.debugg-ai/chrome-profile` | sign in once with `headless:false`, reuse later |
 | `userChrome: "Default"` | throwaway COPY of your real Chrome profile | pages you are already signed into |
 
-`userChrome` is opt-in and only for when you explicitly want it. It copies login state (cookies, local
+`userChrome` is opt-in and only for when you explicitly want it. Token refresh is refused inside the copy: sites that rotate refresh tokens (e.g. DebuggAI) would otherwise invalidate the login in your real browser when the copy refreshed. The copy works until its access token expires, then it is simply signed out; your real browser is never affected.  It copies login state (cookies, local
 storage, preferences; no caches or extensions) into a private temp directory, launches Chrome on the
 copy, and deletes it afterwards. The real profile is only read, never opened (Chrome locks a running
 profile). It needs `allowedDomains`, and the run record carries only the profile name, not its contents.
