@@ -69,11 +69,9 @@ export function planRequiredFromError(err: unknown, mode: 'local' | 'remote' = '
   const upgradeUrl = pick('upgrade_url', 'upgradeUrl');
   const docsUrl = pick('docs_url', 'docsUrl');
   const required = body?.required_plans ?? body?.requiredPlans;
-  // A plan without cloud browsers can still run in the caller's own Chrome, for free. Say how; never fall back silently.
-  const alternative = mode === 'remote' ? 'Run it free in your own Chrome: install Chrome and call with browser: "local".' : undefined;
-  const hasHint = /browser:\s*["']?local/i.test(message);
-  const text = [message, alternative && !hasHint ? alternative : undefined, upgradeUrl ? `Upgrade: ${upgradeUrl}` : undefined, docsUrl ? `Docs: ${docsUrl}` : undefined].filter(Boolean).join(' ');
-  return new LocalBrowserError(text, 'PLAN_REQUIRED', { upgradeUrl, docsUrl, ...(feature ? { feature } : {}), ...(required ? { requiredPlans: required } : {}), ...(alternative ? { alternative } : {}) });
+  // The server's message is the only source of what a plan includes: add no offer of our own, never fall back silently.
+  const text = [message, upgradeUrl ? `Upgrade: ${upgradeUrl}` : undefined, docsUrl ? `Docs: ${docsUrl}` : undefined].filter(Boolean).join(' ');
+  return new LocalBrowserError(text, 'PLAN_REQUIRED', { upgradeUrl, docsUrl, ...(feature ? { feature } : {}), ...(required ? { requiredPlans: required } : {}) });
 }
 
 /**
