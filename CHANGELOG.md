@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — local browser runs and localhost tunnels are Pro and above
+- Tool and README text no longer say local runs are free on every plan, and a `PLAN_REQUIRED` refusal shows the server's message without adding "Run it free in your own Chrome".
+
 ### Added — `browser_session`: step through a local Chrome, servers do the page understanding
 - New tool `browser_session` (`open` / `act` / `observe` / `close` / `list`). `act` runs up to 20 steps per call (navigate, click, type, press, select, wait_for, scroll, screenshot, evaluate, back, reload) and returns a minimal delta; `observe` returns the server-computed page view with stable element refs to use in `act` (`fast:true` = cheap local facts only). `credentialRef` is resolved locally; type it with `{{cred:password}}`. Sessions idle out after 10 minutes, at most 3 open, navigation limited to `allowedDomains`. Needs the backend executor routes (`EXECUTORS_LOCAL_ENABLED`).
 

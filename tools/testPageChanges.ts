@@ -125,7 +125,7 @@ export function buildTestPageChangesTool(ctx: ProjectContext | null): Tool {
         browser: {
           type: "string",
           enum: ["remote", "local"],
-          description: "Unset: Chrome on THIS machine when it is installed, otherwise the cloud browser (a plan with cloud browsers; localhost is tunneled). 'local' runs the clicking in your own Chrome — free on every plan, no tunnel, no *.localhost limits, much faster — while the cloud agent still decides each step. 'remote' forces the cloud browser (Pro and above). Passwords passed in this call stay on this machine. Page screenshots and text are still sent to the cloud agent. Not available over the remote HTTP MCP."
+          description: "Unset: Chrome on THIS machine when it is installed, otherwise the cloud browser (a plan with cloud browsers). Local runs and localhost tunnels need Pro or above. 'local' runs the clicking in your own Chrome (Pro and above) — no tunnel, no *.localhost limits, much faster — while the cloud agent still decides each step. 'remote' forces the cloud browser (Pro and above). Passwords passed in this call stay on this machine. Page screenshots and text are still sent to the cloud agent. Not available over the remote HTTP MCP."
         },
         headless: { type: "boolean", description: "browser:'local' only. Default true; false shows the Chrome window." },
         fullPageScreenshot: { type: "boolean", description: "browser:'local' only. Default false: the final screenshot is the viewport as the run left it (possibly scrolled; see pageFacts.scrollY). true captures the whole scrollable page, so content above or below the fold is in the picture." },

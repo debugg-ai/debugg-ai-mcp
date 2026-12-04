@@ -216,15 +216,14 @@ live('prepareLocalRun (fake backend, real Chrome)', () => {
     expect(bridge.chooseBrowser({ useProfile: true } as never, { chrome: false, hosted: false })).toEqual({ mode: 'local', auto: false });
   });
 
-  test('a free plan asking for cloud browsers gets PLAN_REQUIRED that says how to use local', () => {
+  test('a plan refusal says only what the server said: no client-side offer of a free local run', () => {
+    const message = 'Cloud browsers are not included in your plan (Starter); they need Pro or above.';
     const e = Object.assign(new Error('x'), { statusCode: 402, responseData: {
-      error: 'Cloud browsers are included in Pro and above.', error_code: 'PLAN_FEATURE_NOT_INCLUDED', feature: 'remote_browser',
+      error: message, error_code: 'PLAN_FEATURE_NOT_INCLUDED', feature: 'remote_browser',
       upgrade_url: 'https://app.debugg.ai/billing', docs_url: 'https://debugg.ai/docs', required_plans: ['Pro'] } });
     const r = bridge.planRequiredFromError(e, 'remote')!;
     expect(r.code).toBe('PLAN_REQUIRED');
-    expect(r.message).toContain('Cloud browsers are included in Pro and above.');
-    expect(r.message).toContain("browser: \"local\"");
-    expect(r.message).toContain('Upgrade: https://app.debugg.ai/billing');
-    expect(r.details).toMatchObject({ feature: 'remote_browser', alternative: expect.stringContaining('local') });
+    expect(r.message).toBe(`${message} Upgrade: https://app.debugg.ai/billing Docs: https://debugg.ai/docs`);
+    expect(r.details).not.toHaveProperty('alternative');
   });
 });
