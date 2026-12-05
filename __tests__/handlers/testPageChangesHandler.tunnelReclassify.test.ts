@@ -92,8 +92,9 @@ jest.unstable_mockModule('../../utils/localReachability.js', () => ({
   extractTunnelErrorCode: (body: string) => body.match(/DEBUGG_TUNNEL_(?:OFFLINE|UNKNOWN|UPSTREAM_REFUSED)/)?.[0],
 }));
 
+const mockMarkTunnelDead = jest.fn<(...a: any[]) => Promise<void>>().mockResolvedValue(undefined as any);
 jest.unstable_mockModule('../../services/tunnel/tunnelManager.js', () => ({
-  tunnelManager: { stopTunnel: jest.fn<() => Promise<void>>().mockResolvedValue(undefined as any), markTunnelDead: jest.fn<(...a: any[]) => Promise<void>>().mockResolvedValue(undefined as any) },
+  tunnelManager: { stopTunnel: jest.fn<() => Promise<void>>().mockResolvedValue(undefined as any), markTunnelDead: mockMarkTunnelDead },
 }));
 
 let testPageChangesHandler: typeof import('../../handlers/testPageChangesHandler.js').testPageChangesHandler;
@@ -504,5 +505,41 @@ describe('testPageChangesHandler — the re-probe alone must never launder a gen
     expect(payload.error).toBeUndefined();
     expect(payload.backendVerdict).toBeUndefined();
     expect(result.isError).toBeUndefined();
+  });
+});
+
+describe('testPageChangesHandler — a tunnel the run proves dead is evicted (bead 0u77)', () => {
+  async function run(marker: string | undefined, after: Record<string, any>) {
+    setup({ isLocalhost: true });
+    mockPoll.mockResolvedValue(
+      makeExecution(marker ? { errorMessage: `Page shows ${marker}` } : {}),
+    );
+    mockProbeTunnelHealth.mockResolvedValueOnce(HEALTHY).mockResolvedValueOnce(after);
+    const result = await testPageChangesHandler(localhostInput, ctx);
+    return JSON.parse(result.content[0].text!);
+  }
+
+  test.each(['DEBUGG_TUNNEL_OFFLINE', 'DEBUGG_TUNNEL_UNKNOWN'])('%s and still unreachable → evicted once', async (marker) => {
+    const payload = await run(marker, DEAD_TUNNEL);
+    expect(payload.error).toBe('TunnelOfflineDuringRun');
+    expect(mockMarkTunnelDead).toHaveBeenCalledTimes(1);
+    expect(mockMarkTunnelDead).toHaveBeenCalledWith('tid-abc');
+  });
+
+  test('upstream refused: reclassified, but the live tunnel is kept', async () => {
+    const payload = await run('DEBUGG_TUNNEL_UPSTREAM_REFUSED', DEAD_TUNNEL);
+    expect(payload.error).toBe('TunnelOfflineDuringRun');
+    expect(mockMarkTunnelDead).not.toHaveBeenCalled();
+  });
+
+  test('marker but the tunnel has recovered → kept', async () => {
+    await run('DEBUGG_TUNNEL_OFFLINE', HEALTHY);
+    expect(mockMarkTunnelDead).not.toHaveBeenCalled();
+  });
+
+  test('unreachable afterwards but the run recorded no marker → kept', async () => {
+    const payload = await run(undefined, DEAD_TUNNEL);
+    expect(payload.outcome).toBe('fail');
+    expect(mockMarkTunnelDead).not.toHaveBeenCalled();
   });
 });

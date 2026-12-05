@@ -143,3 +143,26 @@ export function disposeUnhealthyTunnel(args: {
     logger.warn(`Failed to evict dead tunnel ${tunnelId}: ${err}`),
   );
 }
+
+/**
+ * Eviction after a run that recorded our tunnel's error page (bead 0u77). The
+ * run's marker is positive evidence the pre-flight probe never has, so this is
+ * where a genuinely dead tunnel gets dropped. A re-probe that is healthy proves
+ * the tunnel has since recovered: keep it. Never throws, never awaited.
+ */
+export function disposeTunnelAfterRun(args: {
+  /** DEBUGG_TUNNEL_* code recorded by the run itself. */
+  marker: string;
+  /** Post-run re-probe, if one could be made. */
+  probe?: TunnelHealthProbeResult;
+  tunnelId: string;
+  originalUrl: string;
+}): void {
+  const { marker, probe, tunnelId, originalUrl } = args;
+  if (!isEndpointGone(marker) || probe?.healthy) return;
+
+  logger.warn(`Tunnel ${tunnelId} (${originalUrl}): the run recorded ${marker} and it has not recovered, evicting it.`);
+  tunnelManager.markTunnelDead(tunnelId).catch((err) =>
+    logger.warn(`Failed to evict dead tunnel ${tunnelId}: ${err}`),
+  );
+}
