@@ -5,6 +5,7 @@ import path from 'node:path';
 import { cloneChromeProfile, resolveProfileDir } from '../../services/chromeProfileClone.js';
 
 let dirs: string[] = [];
+const SECRET_FILES = ['Web Data', 'Web Data-journal', 'Account Web Data', 'Login Data', 'Login Data For Account', 'Device Bound Sessions', 'trusted_vault.pb', 'passkey_enclave_state'];
 function fakeChrome(): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-chrome-'));
   dirs.push(root);
@@ -17,6 +18,7 @@ function fakeChrome(): string {
     fs.writeFileSync(path.join(root, p, 'Cache', 'big'), 'x'.repeat(100));
     fs.writeFileSync(path.join(root, p, 'Local Storage', 'leveldb', '000003.log'), 'ls');
     fs.writeFileSync(path.join(root, p, 'SingletonLock'), 'lock');
+    for (const f of SECRET_FILES) fs.writeFileSync(path.join(root, p, f), 'secret');
   }
   return root;
 }
@@ -35,6 +37,7 @@ describe('chrome profile clone', () => {
     expect(fs.existsSync(path.join(c.userDataDir, 'Default', 'SingletonLock'))).toBe(false);
     expect(fs.existsSync(path.join(c.userDataDir, 'Local State'))).toBe(true);
     expect(fs.statSync(c.userDataDir).mode & 0o077).toBe(0);
+    for (const f of SECRET_FILES) expect([f, fs.existsSync(path.join(c.userDataDir, 'Default', f))]).toEqual([f, false]);
     c.cleanup();
     expect(fs.existsSync(c.userDataDir)).toBe(false);
     expect(fs.readFileSync(path.join(root, 'Default', 'Network', 'Cookies'), 'utf-8')).toBe(before);
