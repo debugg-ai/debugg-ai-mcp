@@ -175,6 +175,7 @@ const PASS_EXEC = {
   state: { outcome: 'pass', stepsTaken: 3, error: '' },
   verdict: { outcome: 'pass', reason: 'SENTINEL backend reason: heading "Welcome" visible at /home' },
   budget: { maxSteps: 20, usedSteps: 3 },
+  browserSize: { requested: 'large', ran: 'small' },
   evidence: {
     screenshot: null,
     actionTrace: [{ step: 1, action: 'navigate', intent: 'SENTINEL intent open /home' }],

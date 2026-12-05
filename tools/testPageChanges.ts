@@ -9,6 +9,7 @@ import { TestPageChangesInputSchema, ValidatedTool } from '../types/index.js';
 import { testPageChangesHandler } from '../handlers/testPageChangesHandler.js';
 import { ProjectContext } from '../services/projectContext.js';
 import { WRITES } from './annotations.js';
+import { RUN_BROWSER_SIZE_PROPERTY } from '../utils/browserSize.js';
 
 const BASE_DESCRIPTION = `Give an AI agent eyes on a live website or app. The agent browses it, interacts with it, and tells you whether a given task or check passed. Works on localhost or any URL. Use for visual QA, flow validation, regression checks, or anything that needs a real browser to verify.
 
@@ -139,6 +140,7 @@ export function buildTestPageChangesTool(ctx: ProjectContext | null): Tool {
           description: "Extra LOCAL origins this run may be redirected to, e.g. [\"http://host.docker.internal:4717\", \"http://localhost:4304\"] (a bare port like \"4304\" also works). Use for flows that hop between local servers — an OAuth consent page on another port, a callback on a third — which the remote browser otherwise cannot reach (DNS_PROBE_FINISHED_NXDOMAIN / connection refused). Redirects to these origins, and to the main url's origin, are followed through the tunnel; only origins listed here are exposed. Hosts allowed: localhost, 127.0.0.1, [::1], host.docker.internal. Limitation: absolute URLs written inside page HTML (not redirects) are not rewritten.",
           maxItems: 8
         },
+        browserSize: { ...RUN_BROWSER_SIZE_PROPERTY, description: `${RUN_BROWSER_SIZE_PROPERTY.description} Cloud browser only: "large" with browser unset uses the cloud browser; ignored on runs in your own local browser.` },
         repoName: {
           type: "string",
           description: "GitHub repository name (e.g. 'my-org/my-repo'). Auto-detected from the current git repo — only provide this if you want to run against a different project than the one you're in."

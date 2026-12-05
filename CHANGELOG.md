@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed — `loginSummary` on an already signed-in page
+- A URL-prefilled sign-in or restored session leaves no login form to submit. When the server marks such a record `alreadySignedIn`, `loginSummary` says `signedIn: true` and counts it under `alreadySignedIn`.
+
 ### Changed — local browser runs and localhost tunnels are Pro and above
 - Tool and README text no longer say local runs are free on every plan, and a `PLAN_REQUIRED` refusal shows the server's message without adding "Run it free in your own Chrome".
 

@@ -6,7 +6,7 @@ import { DESTRUCTIVE } from './annotations.js';
 const DESCRIPTION = `Manage test suites. Identify a suite by suiteUuid, or suiteName + a project identifier (projectUuid|projectName). Pass an "action":
   - "list"    {projectUuid|projectName, search?, page?, pageSize?} → paginated suites with status/pass-rate.
   - "create"  {name, description, projectUuid|projectName} → create a suite.
-  - "results" {suiteUuid|(suiteName+project)} → suite + per-test outcomes.
+  - "results" {suiteUuid|(suiteName+project)} → suite + per-test outcomes and saved browserSize ("" = not set).
   - "delete"  {suiteUuid|(suiteName+project), confirm?} → soft-delete (DESTRUCTIVE; requires confirmation).`;
 
 const PROJECT_PROPS = {
