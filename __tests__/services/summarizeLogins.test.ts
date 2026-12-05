@@ -1,5 +1,6 @@
 import { describe, test, expect } from '@jest/globals';
 import { summarizeLogins } from '../../services/verdictAdapter.js';
+import { objToCamelCase } from '../../utils/objectNaming.js';
 
 describe('summarizeLogins (bead w1os.4)', () => {
   test('a skipped probe after a good sign-in is counted as not attempted, not failed', () => {
@@ -19,7 +20,9 @@ describe('summarizeLogins (bead w1os.4)', () => {
     expect(summarizeLogins([{ skipped: true, submitted: true, authenticated: false }])).toEqual({ total: 1, authenticated: 0, failed: 0, notAttempted: 1, signedIn: false });
   });
   test('a page already signed in reads as signed in (di3n)', () => {
-    expect(summarizeLogins([{ skipped: true, submitted: false, authenticated: false, reason: 'already_signed_in', already_signed_in: true }]))
+    // The server's record as it arrives: the transport camelCases response keys.
+    const wire = [{ skipped: true, submitted: false, authenticated: false, reason: 'already_signed_in', already_signed_in: true }];
+    expect(summarizeLogins(objToCamelCase(wire)))
       .toEqual({ total: 1, authenticated: 0, failed: 0, notAttempted: 1, signedIn: true, alreadySignedIn: 1 });
   });
 

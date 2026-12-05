@@ -200,8 +200,8 @@ export interface LoginRecord {
   detail?: string;
   /** Server-stamped on skips (e.g. no_login_form_detected): nothing was attempted. */
   skipped?: boolean;
-  /** Server-stamped when there was no login form because the page was already signed in (di3n). */
-  already_signed_in?: boolean;
+  /** Server-stamped (`already_signed_in`, camelCased by the transport): no login form because the page was already signed in (di3n). */
+  alreadySignedIn?: boolean;
 }
 
 /**
@@ -223,7 +223,7 @@ export function summarizeLogins(logins: LoginRecord[] | undefined):
   const failed = logins.filter((l) => l.authenticated !== true && l.skipped !== true && l.submitted === true).length;
   // Platform's reading rule: signed in if ANY submitted record authenticated, or the page
   // already was (a URL-prefilled sign-in leaves no form to submit).
-  const alreadySignedIn = logins.filter((l) => l.already_signed_in === true).length;
+  const alreadySignedIn = logins.filter((l) => l.alreadySignedIn === true).length;
   const signedIn = alreadySignedIn > 0
     || logins.some((l) => l.authenticated === true && l.submitted === true && l.skipped !== true);
   return { total: logins.length, authenticated, failed, notAttempted: logins.length - authenticated - failed, signedIn,
