@@ -291,6 +291,11 @@ async function main(): Promise<void> {
     // invocation (list_environments / list_credentials / check_app_in_browser).
     initTools(null);
 
+    // A killed run can leave a copy of the user's Chrome login state behind.
+    const { sweepStaleClones } = await import('./services/chromeCloneJanitor.js');
+    const stale = sweepStaleClones();
+    if (stale) logger.info(`Removed ${stale} leftover Chrome profile copies`);
+
     if (transportMode === 'http') {
       // Remote/hosted transport (epic lybfq): stateless Streamable HTTP + OAuth
       // Resource Server. stdio stays the default and is unaffected.
@@ -353,6 +358,7 @@ async function gracefulShutdown(signal: string): Promise<void> {
 
 process.on('SIGINT', () => { gracefulShutdown('SIGINT'); });
 process.on('SIGTERM', () => { gracefulShutdown('SIGTERM'); });
+process.on('SIGHUP', () => { gracefulShutdown('SIGHUP'); }); // closing the terminal
 
 process.on('unhandledRejection', (reason) => {
   safeLog('error', 'Unhandled promise rejection', {
