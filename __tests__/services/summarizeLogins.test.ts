@@ -18,5 +18,10 @@ describe('summarizeLogins (bead w1os.4)', () => {
   test('a skipped record never counts as failed or signed in', () => {
     expect(summarizeLogins([{ skipped: true, submitted: true, authenticated: false }])).toEqual({ total: 1, authenticated: 0, failed: 0, notAttempted: 1, signedIn: false });
   });
+  test('a page already signed in reads as signed in (di3n)', () => {
+    expect(summarizeLogins([{ skipped: true, submitted: false, authenticated: false, reason: 'already_signed_in', already_signed_in: true }]))
+      .toEqual({ total: 1, authenticated: 0, failed: 0, notAttempted: 1, signedIn: true, alreadySignedIn: 1 });
+  });
+
   test('undefined stays undefined', () => expect(summarizeLogins(undefined)).toBeUndefined());
 });

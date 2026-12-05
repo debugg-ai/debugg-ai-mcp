@@ -200,6 +200,8 @@ export interface LoginRecord {
   detail?: string;
   /** Server-stamped on skips (e.g. no_login_form_detected): nothing was attempted. */
   skipped?: boolean;
+  /** Server-stamped when there was no login form because the page was already signed in (di3n). */
+  already_signed_in?: boolean;
 }
 
 /**
@@ -211,16 +213,21 @@ export interface LoginRecord {
  *   authenticated — records with authenticated:true
  *   failed        — typed credentials (submitted:true) and did not authenticate
  *   notAttempted  — nothing was typed (skipped or refused records)
+ *   alreadySignedIn — records that found the page already signed in (present only when > 0)
  */
 export function summarizeLogins(logins: LoginRecord[] | undefined):
-  { total: number; authenticated: number; failed: number; notAttempted: number; signedIn: boolean } | undefined {
+  { total: number; authenticated: number; failed: number; notAttempted: number; signedIn: boolean; alreadySignedIn?: number } | undefined {
   if (!logins) return undefined;
   const authenticated = logins.filter((l) => l.authenticated === true).length;
   // A skipped record typed nothing, whatever else it says.
   const failed = logins.filter((l) => l.authenticated !== true && l.skipped !== true && l.submitted === true).length;
-  // Platform's reading rule: signed in if ANY submitted record authenticated.
-  const signedIn = logins.some((l) => l.authenticated === true && l.submitted === true && l.skipped !== true);
-  return { total: logins.length, authenticated, failed, notAttempted: logins.length - authenticated - failed, signedIn };
+  // Platform's reading rule: signed in if ANY submitted record authenticated, or the page
+  // already was (a URL-prefilled sign-in leaves no form to submit).
+  const alreadySignedIn = logins.filter((l) => l.already_signed_in === true).length;
+  const signedIn = alreadySignedIn > 0
+    || logins.some((l) => l.authenticated === true && l.submitted === true && l.skipped !== true);
+  return { total: logins.length, authenticated, failed, notAttempted: logins.length - authenticated - failed, signedIn,
+    ...(alreadySignedIn ? { alreadySignedIn } : {}) };
 }
 
 /** Credential sources that mean "the caller named this account for this run". */
