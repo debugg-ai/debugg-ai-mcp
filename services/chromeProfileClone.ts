@@ -5,14 +5,24 @@
  * it. So a run never opens the real profile: it gets a throwaway copy (cookies, local storage,
  * preferences: login state, no caches), made under a private temp dir and deleted afterwards. The real
  * profile is only ever READ. Never the default; the caller must name the profile.
+ *
+ * Chrome's own account tokens, saved passwords and passkey state are never copied: a second Chrome holding
+ * them can get the real browser signed out, and signed-in pages only need cookies and site storage.
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { CLONE_PREFIX, sweepStaleClones, trackClone } from './chromeCloneJanitor.js';
 import { LocalBrowserError } from './localBrowser.js';
+
+/** Chrome's sign-in tokens (Web Data), saved passwords, passkey, sync and device-bound session state. */
+const CREDENTIAL_STORES = [
+  'Web Data', 'Account Web Data', 'Login Data', 'Login Data For Account', 'Device Bound Sessions',
+].flatMap((n) => [n, `${n}-journal`, `${n}-wal`, `${n}-shm`]).concat('Accounts', 'Sync Data', 'GCM Store', 'trusted_vault.pb', 'passkey_enclave_state', 'Sessions_Encrypted');
 
 /** Caches and other bulky or irrelevant state that need not be copied for login state to work. */
 const SKIP = new Set([
+  ...CREDENTIAL_STORES,
   'Cache', 'Code Cache', 'GPUCache', 'DawnCache', 'GrShaderCache', 'ShaderCache', 'Service Worker', 'CacheStorage', 'ScriptCache',
   'Crashpad', 'Media Cache', 'optimization_guide_model_store', 'Extensions', 'Extension State', 'Extension Rules', 'Extension Scripts',
   'Sessions', 'Session Storage', 'blob_storage', 'BudgetDatabase', 'File System', 'Safe Browsing', 'SingletonLock', 'SingletonCookie', 'SingletonSocket', 'LOCK',
@@ -58,9 +68,10 @@ export function cloneChromeProfile(nameOrDisplay: string, env: NodeJS.ProcessEnv
   const root = chromeUserDataDir(env);
   if (!fs.existsSync(root)) throw new LocalBrowserError(`Chrome's user data directory was not found at ${root}.`, 'CHROME_PROFILE_NOT_FOUND');
   const profileDirectory = resolveProfileDir(root, nameOrDisplay);
-  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'debuggai-chrome-clone-'));
+  sweepStaleClones();
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), CLONE_PREFIX));
   fs.chmodSync(userDataDir, 0o700);
-  const cleanup = () => { try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch { /* best effort */ } };
+  const cleanup = trackClone(userDataDir);
   try {
     const ls = path.join(root, 'Local State');
     if (fs.existsSync(ls)) fs.copyFileSync(ls, path.join(userDataDir, 'Local State'));
