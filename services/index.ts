@@ -3,6 +3,7 @@ import { createWorkflowsService, WorkflowsService } from "./workflows.js";
 import { createTunnelsService, TunnelsService } from "./tunnels.js";
 import { AxiosTransport, AxiosTransportOptions } from "../utils/axiosTransport.js";
 import { config } from "../config/index.js";
+import { pickBrowserSize, type SavedBrowserSize } from "../utils/browserSize.js";
 
 /**
  * DebuggTransport extends AxiosTransport to automatically add isMcpRequest=true
@@ -130,7 +131,7 @@ export class DebuggAIServerClient  {
    * fields (team, runner_configuration, github_auth_details) that most MCP
    * clients don't need.
    */
-  private mapProjectDetail(p: any): { uuid: string; name: string; slug: string; platform: string | null; repoName: string | null; description: string | null; status: string | null; language: string | null; framework: string | null; timestamp: string; lastMod: string } {
+  private mapProjectDetail(p: any): { uuid: string; name: string; slug: string; platform: string | null; repoName: string | null; description: string | null; status: string | null; language: string | null; framework: string | null; timestamp: string; lastMod: string; browserSize?: string } {
     return {
       uuid: p.uuid,
       name: p.name,
@@ -143,6 +144,7 @@ export class DebuggAIServerClient  {
       framework: p.framework ?? null,
       timestamp: p.timestamp,
       lastMod: p.lastMod,
+      ...pickBrowserSize(p),
     };
   }
 
@@ -152,11 +154,12 @@ export class DebuggAIServerClient  {
     return this.mapProjectDetail(p);
   }
 
-  public async updateProject(uuid: string, patch: { name?: string; description?: string }) {
+  public async updateProject(uuid: string, patch: { name?: string; description?: string; browserSize?: SavedBrowserSize }) {
     if (!this.tx) throw new Error('Client not initialized — call init() first');
     const body: Record<string, any> = {};
     if (patch.name !== undefined) body.name = patch.name;
     if (patch.description !== undefined) body.description = patch.description;
+    if (patch.browserSize !== undefined) body.browserSize = patch.browserSize;
     const p = await this.tx.patch<any>(`api/v1/projects/${uuid}/`, body);
     return this.mapProjectDetail(p);
   }
@@ -244,7 +247,8 @@ export class DebuggAIServerClient  {
     platform: string;
     teamUuid: string;
     repoUuid: string;
-  }): Promise<{ uuid: string; name: string; slug: string; platform: string | null; repoName: string | null; description: string | null; status: string | null; language: string | null; framework: string | null; timestamp: string; lastMod: string }> {
+    browserSize?: SavedBrowserSize;
+  }): Promise<{ uuid: string; name: string; slug: string; platform: string | null; repoName: string | null; description: string | null; status: string | null; language: string | null; framework: string | null; timestamp: string; lastMod: string; browserSize?: string }> {
     if (!this.tx) throw new Error('Client not initialized — call init() first');
     // Backend expects `team` and `repo` keys (UUIDs). MCP surfaces them as
     // teamUuid/repoUuid for clarity about what kind of UUID they are.
@@ -253,6 +257,7 @@ export class DebuggAIServerClient  {
       platform: input.platform,
       team: input.teamUuid,
       repo: input.repoUuid,
+      ...(input.browserSize !== undefined ? { browserSize: input.browserSize } : {}),
     };
     const p = await this.tx.post<any>('api/v1/projects/', body);
     return this.mapProjectDetail(p);
@@ -668,7 +673,8 @@ export class DebuggAIServerClient  {
     projectUuid: string;
     relativeUrl?: string;
     maxSteps?: number;
-  }): Promise<{ uuid: string; name: string; description: string; agentTaskDescription: string; suite: string; project: string; runCount: number | null }> {
+    browserSize?: SavedBrowserSize;
+  }): Promise<{ uuid: string; name: string; description: string; agentTaskDescription: string; suite: string; project: string; runCount: number | null; browserSize?: string }> {
     if (!this.tx) throw new Error('Client not initialized — call init() first');
     const body: Record<string, any> = {
       name: input.name,
@@ -680,6 +686,7 @@ export class DebuggAIServerClient  {
     };
     if (input.relativeUrl) body.relative_url = input.relativeUrl;
     if (input.maxSteps) body.max_steps = input.maxSteps;
+    if (input.browserSize !== undefined) body.browser_size = input.browserSize;
     const t = await this.tx.post<any>('api/v1/e2e-tests/', body);
     return {
       uuid: t.uuid,
@@ -689,24 +696,27 @@ export class DebuggAIServerClient  {
       suite: t.suite ?? input.suiteUuid,
       project: t.project ?? input.projectUuid,
       runCount: t.runCount ?? t.run_count ?? null,
+      ...pickBrowserSize(t),
     };
   }
 
   public async updateTestCase(
     testUuid: string,
-    patch: { name?: string; description?: string; agentTaskDescription?: string },
-  ): Promise<{ uuid: string; name: string; description: string; agentTaskDescription: string }> {
+    patch: { name?: string; description?: string; agentTaskDescription?: string; browserSize?: SavedBrowserSize },
+  ): Promise<{ uuid: string; name: string; description: string; agentTaskDescription: string; browserSize?: string }> {
     if (!this.tx) throw new Error('Client not initialized — call init() first');
     const body: Record<string, any> = {};
     if (patch.name !== undefined) body.name = patch.name;
     if (patch.description !== undefined) body.description = patch.description;
     if (patch.agentTaskDescription !== undefined) body.agent_task_description = patch.agentTaskDescription;
+    if (patch.browserSize !== undefined) body.browser_size = patch.browserSize;
     const t = await this.tx.patch<any>(`api/v1/e2e-tests/${testUuid}/`, body);
     return {
       uuid: t.uuid,
       name: t.name,
       description: t.description,
       agentTaskDescription: t.agentTaskDescription ?? t.agent_task_description ?? '',
+      ...pickBrowserSize(t),
     };
   }
 
@@ -746,6 +756,7 @@ export class DebuggAIServerClient  {
       failedRunsCount: number | null;
       passRate: number | null;
       lastRun: { uuid: string; status: string; outcome: string | null; executionTime: number | null; timestamp: string } | null;
+      browserSize?: string;
     }>;
   }> {
     if (!this.tx) throw new Error('Client not initialized — call init() first');
@@ -779,6 +790,7 @@ export class DebuggAIServerClient  {
             executionTime: lastRun.executionTime ?? lastRun.execution_time ?? null,
             timestamp: lastRun.timestamp,
           } : null,
+          ...pickBrowserSize(t),
         };
       }),
     };

@@ -77,12 +77,14 @@ export function planRequiredFromError(err: unknown, mode: 'local' | 'remote' = '
 /**
  * Which browser runs this call. An explicit `browser` always wins. Unset: your own Chrome when it is
  * installed, the server is not the hosted one, or the call asks for something only local can do
- * (useProfile); otherwise the cloud browser.
+ * (useProfile); otherwise the cloud browser. A large browser only exists in the cloud, so unset +
+ * browserSize 'large' is the cloud browser unless a local profile was asked for.
  */
-export function chooseBrowser(input: Pick<TestPageChangesInput, 'browser' | 'useProfile'> & { userChrome?: string }, env?: { chrome?: boolean; hosted?: boolean }): { mode: 'local' | 'remote'; auto: boolean } {
+export function chooseBrowser(input: Pick<TestPageChangesInput, 'browser' | 'useProfile' | 'browserSize'> & { userChrome?: string }, env?: { chrome?: boolean; hosted?: boolean }): { mode: 'local' | 'remote'; auto: boolean } {
   if (input.browser === 'local') return { mode: 'local', auto: false };
   if (input.browser === 'remote') return { mode: 'remote', auto: false };
   if (input.useProfile || input.userChrome) return { mode: 'local', auto: false }; // a profile only exists on this machine
+  if (input.browserSize === 'large') return { mode: 'remote', auto: false };
   const hosted = env?.hosted ?? !localBrowserEnabled();
   const chrome = env?.chrome ?? !!findChrome();
   return hosted || !chrome ? { mode: 'remote', auto: false } : { mode: 'local', auto: true };

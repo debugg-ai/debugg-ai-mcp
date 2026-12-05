@@ -1,7 +1,7 @@
 /**
  * Tool registry composition (epic yg7o6, C4).
  * The surface is exactly 9 action-based tools; the old per-verb tools and the
- * two cut tools (update_project, delete_project) are gone.
+ * two cut tools (update_project, delete_project) are gone as tools.
  */
 
 import { getTools, getTool } from '../../tools/index.js';
@@ -55,9 +55,9 @@ describe('tool registry', () => {
     expect(def.description).toMatch(/SSO/);
   });
 
-  test('project tool offers only get/list/create (update/delete cut)', () => {
+  test('project tool offers get/list/create/update (delete cut)', () => {
     const actions = (getTools().find(t => t.name === 'project')!.inputSchema as any).properties.action.enum;
-    expect(actions.sort()).toEqual(['create', 'get', 'list']);
+    expect(actions.sort()).toEqual(['create', 'get', 'list', 'update']);
   });
 
   // Regression (3.0.1): the Anthropic tool input_schema rejects top-level

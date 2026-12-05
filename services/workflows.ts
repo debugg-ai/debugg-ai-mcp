@@ -182,6 +182,8 @@ export interface WorkflowExecution {
   errorInfo: { message?: string; failedNodeId?: string } | null;
   nodeExecutions: NodeExecution[];
   browserSession?: BrowserSession | null;
+  /** Null unless a large cloud browser was asked for. ran null = not reported. */
+  browserSize?: { requested: string; ran: string | null } | null;
 }
 
 export interface WorkflowEnv {

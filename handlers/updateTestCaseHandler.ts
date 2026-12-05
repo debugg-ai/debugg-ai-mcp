@@ -20,6 +20,7 @@ export async function updateTestCaseHandler(
       name: input.name,
       description: input.description,
       agentTaskDescription: input.agentTaskDescription,
+      browserSize: input.browserSize,
     });
 
     logger.toolComplete('update_test_case', Date.now() - start);

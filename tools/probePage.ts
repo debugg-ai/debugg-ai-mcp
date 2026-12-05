@@ -14,6 +14,7 @@ import { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { ProbePageInputSchema, ValidatedTool } from '../types/index.js';
 import { probePageHandler } from '../handlers/probePageHandler.js';
 import { READ_ONLY } from './annotations.js';
+import { RUN_BROWSER_SIZE_PROPERTY } from '../utils/browserSize.js';
 
 const DESCRIPTION = `Probe one or more URLs and return their rendered state — screenshot, page metadata (title/finalUrl/statusCode/loadTimeMs), structured console errors, and per-URL network summary (refetch loops collapse into one row by origin+pathname).
 
@@ -110,6 +111,7 @@ export function buildProbePageTool(): Tool {
           enum: ['remote', 'local'],
           description: "Default 'remote' (cloud browser; localhost is tunneled). 'local' runs Chrome on THIS machine against the URL directly: no tunnel, nothing uploaded, screenshot also saved under ~/.debugg-ai/captures. Works only when the MCP server runs on your machine (stdio). waitForSelector/waitForLoadState/timeoutMs apply; the local mode returns screenshot, console errors, network summary, title and (optionally) HTML.",
         },
+        browserSize: { ...RUN_BROWSER_SIZE_PROPERTY, description: `${RUN_BROWSER_SIZE_PROPERTY.description} Cloud browser only: ignored with browser:'local'.` },
         headless: {
           type: 'boolean',
           description: "browser:'local' only. Default true. false opens a visible Chrome window.",

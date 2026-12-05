@@ -2,10 +2,11 @@ import { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { TestCaseInputSchema, ValidatedTool } from '../types/index.js';
 import { testCaseHandler } from '../handlers/testCaseHandler.js';
 import { DESTRUCTIVE } from './annotations.js';
+import { SAVED_BROWSER_SIZE_PROPERTY } from '../utils/browserSize.js';
 
 const DESCRIPTION = `Manage individual test cases within a suite. Pass an "action":
-  - "create" {name, description, agentTaskDescription, suiteUuid|(suiteName+project), relativeUrl?, maxSteps?} → add a test case (NOT auto-run).
-  - "update" {testUuid, name?, description?, agentTaskDescription?} → patch a test case.
+  - "create" {name, description, agentTaskDescription, suiteUuid|(suiteName+project), relativeUrl?, maxSteps?, browserSize?} → add a test case (NOT auto-run).
+  - "update" {testUuid, name?, description?, agentTaskDescription?, browserSize?} → patch a test case.
   - "delete" {testUuid, confirm?} → soft-delete (DESTRUCTIVE; requires confirmation).`;
 
 export function buildTestCaseTool(): Tool {
@@ -28,6 +29,7 @@ export function buildTestCaseTool(): Tool {
         projectName: { type: 'string', description: '[create] Project name (or projectUuid).' },
         relativeUrl: { type: 'string', description: '[create] Starting path, must start with "/".' },
         maxSteps: { type: 'number', description: '[create] Max agent steps (1..100).' },
+        browserSize: SAVED_BROWSER_SIZE_PROPERTY,
         confirm: { type: 'boolean', description: '[delete] Set true to confirm deletion (when the client cannot prompt).' },
       },
       required: ['action'],

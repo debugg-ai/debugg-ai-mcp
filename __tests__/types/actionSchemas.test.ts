@@ -32,7 +32,7 @@ describe('ProjectInputSchema', () => {
     expect(ProjectInputSchema.safeParse({ action: 'create', name: 'X', platform: 'web' }).success).toBe(false); // no team/repo
     expect(ProjectInputSchema.safeParse({ action: 'create', name: 'X', platform: 'web', teamName: 'T', teamUuid: UUID, repoName: 'o/r' }).success).toBe(false); // both team forms
   });
-  test('rejects cut actions update/delete', () => {
+  test('update only takes browserSize; delete stays cut', () => {
     expect(ProjectInputSchema.safeParse({ action: 'update', uuid: UUID, name: 'n' }).success).toBe(false);
     expect(ProjectInputSchema.safeParse({ action: 'delete', uuid: UUID }).success).toBe(false);
   });
