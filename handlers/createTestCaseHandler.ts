@@ -43,6 +43,7 @@ export async function createTestCaseHandler(
       projectUuid,
       relativeUrl: input.relativeUrl,
       maxSteps: input.maxSteps,
+      browserSize: input.browserSize,
     });
 
     logger.toolComplete('create_test_case', Date.now() - start);

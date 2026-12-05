@@ -9,6 +9,7 @@ import { TriggerCrawlInputSchema, ValidatedTool } from '../types/index.js';
 import { triggerCrawlHandler } from '../handlers/triggerCrawlHandler.js';
 import { ProjectContext } from '../services/projectContext.js';
 import { WRITES } from './annotations.js';
+import { RUN_BROWSER_SIZE_PROPERTY } from '../utils/browserSize.js';
 
 const BASE_DESCRIPTION = `Trigger a browser-agent crawl of a web app to build the project's knowledge graph. The crawl systematically explores pages, UI states, and navigation flows, then populates the backend's knowledge graph so future evaluations and tests have context about the app.
 
@@ -88,6 +89,7 @@ export function buildTriggerCrawlTool(ctx: ProjectContext | null): Tool {
           type: 'number',
           description: 'Maximum wall-time the crawl may run, in seconds (1..1800). Backend enforces this per workflow execution.',
         },
+        browserSize: RUN_BROWSER_SIZE_PROPERTY,
         repoName: {
           type: 'string',
           description: "GitHub repository name (e.g. 'my-org/my-repo'). Auto-detected from the current git repo — only provide this to run against a different project.",

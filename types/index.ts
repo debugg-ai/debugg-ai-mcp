@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { CallToolRequest } from '@modelcontextprotocol/sdk/types.js';
 import { normalizeUrl } from '../utils/urlParser.js';
+import { RUN_BROWSER_SIZES, SAVED_BROWSER_SIZES } from '../utils/browserSize.js';
 
 /**
  * Auth-precondition deep-link block (bead debugg_ai_mcp-56kd.6).
@@ -109,6 +110,8 @@ export const TestPageChangesInputSchema = z.object({
   extraOrigins: z.array(z.string().min(1)).max(8, 'extraOrigins accepts at most 8 origins.').optional(),
   // Auth-precondition deep-link intent (bead 56kd.6) — "log in THEN go to X".
   auth: AuthPreconditionSchema.optional(),
+  // Cloud browser size; no default (see utils/browserSize.ts).
+  browserSize: z.enum(RUN_BROWSER_SIZES).optional(),
 });
 
 /**
@@ -153,6 +156,7 @@ export const TriggerCrawlInputSchema = z.object({
   // headless is intentionally NOT accepted — the MCP always runs headless (D7).
   timeoutSeconds: z.number().int().positive().max(1800, 'timeoutSeconds cannot exceed 1800 (30 min)').optional(),
   repoName: z.string().optional(),
+  browserSize: z.enum(RUN_BROWSER_SIZES).optional(),
 }).strict();
 
 export type TriggerCrawlInput = z.infer<typeof TriggerCrawlInputSchema>;
@@ -332,6 +336,7 @@ export const CreateProjectInputSchema = z.object({
   teamName: z.string().min(1).optional(),
   repoUuid: z.string().uuid().optional(),
   repoName: z.string().min(1).optional(),
+  browserSize: z.enum(SAVED_BROWSER_SIZES).optional(),
 }).strict()
   .refine((v) => !(v.teamUuid && v.teamName), {
     message: 'Provide teamUuid OR teamName, not both.',
@@ -541,6 +546,8 @@ export const ProbePageInputSchema = z.object({
   loginWindowMs: z.number().int().min(1000).max(600000).optional(),
   // local + useProfile: domains (and subdomains) the session may navigate to. Required unless the server owner set DEBUGGAI_PROFILE_ALLOWED_DOMAINS.
   allowedDomains: z.array(z.string().min(1)).max(50).optional(),
+  // Cloud browser size; unused with browser:'local'.
+  browserSize: z.enum(RUN_BROWSER_SIZES).optional(),
 }).strict();
 
 export type ProbePageTarget = z.infer<typeof ProbePageTargetSchema>;
@@ -632,6 +639,7 @@ export const CreateTestCaseInputSchema = z.object({
   ...projectIdentifier,
   relativeUrl: z.string().regex(/^\//, 'Must start with /').optional(),
   maxSteps: z.number().int().min(1).max(100).optional(),
+  browserSize: z.enum(SAVED_BROWSER_SIZES).optional(),
 }).strict();
 
 export type CreateTestCaseInput = z.infer<typeof CreateTestCaseInputSchema>;
@@ -641,6 +649,7 @@ export const UpdateTestCaseInputSchema = z.object({
   name: z.string().min(1).optional(),
   description: z.string().min(1).optional(),
   agentTaskDescription: z.string().min(1).optional(),
+  browserSize: z.enum(SAVED_BROWSER_SIZES).optional(),
 }).strict();
 
 export type UpdateTestCaseInput = z.infer<typeof UpdateTestCaseInputSchema>;
@@ -684,7 +693,9 @@ export const ProjectInputSchema = z.discriminatedUnion('action', [
     teamName: z.string().min(1).optional(),
     repoUuid: z.string().uuid().optional(),
     repoName: z.string().min(1).optional(),
+    browserSize: z.enum(SAVED_BROWSER_SIZES).optional(),
   }).strict(),
+  z.object({ action: z.literal('update'), uuid: z.string().uuid(), browserSize: z.enum(SAVED_BROWSER_SIZES) }).strict(),
 ]).superRefine((v, ctx) => {
   if (v.action === 'create') {
     if (v.teamUuid && v.teamName) ctx.addIssue({ code: 'custom', message: 'Provide teamUuid OR teamName, not both.' });
@@ -720,8 +731,8 @@ export const TestSuiteInputSchema = z.discriminatedUnion('action', [
 export type TestSuiteInput = z.infer<typeof TestSuiteInputSchema>;
 
 export const TestCaseInputSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('create'), name: z.string().min(1), description: z.string().min(1), agentTaskDescription: z.string().min(1), ...suiteIdentifier, ...projectIdentifier, relativeUrl: z.string().regex(/^\//, 'Must start with /').optional(), maxSteps: z.number().int().min(1).max(100).optional() }).strict(),
-  z.object({ action: z.literal('update'), testUuid: z.string().uuid(), name: z.string().min(1).optional(), description: z.string().min(1).optional(), agentTaskDescription: z.string().min(1).optional() }).strict(),
+  z.object({ action: z.literal('create'), name: z.string().min(1), description: z.string().min(1), agentTaskDescription: z.string().min(1), ...suiteIdentifier, ...projectIdentifier, relativeUrl: z.string().regex(/^\//, 'Must start with /').optional(), maxSteps: z.number().int().min(1).max(100).optional(), browserSize: z.enum(SAVED_BROWSER_SIZES).optional() }).strict(),
+  z.object({ action: z.literal('update'), testUuid: z.string().uuid(), name: z.string().min(1).optional(), description: z.string().min(1).optional(), agentTaskDescription: z.string().min(1).optional(), browserSize: z.enum(SAVED_BROWSER_SIZES).optional() }).strict(),
   z.object({ action: z.literal('delete'), testUuid: z.string().uuid(), confirm: z.boolean().optional() }).strict(),
 ]);
 export type TestCaseInput = z.infer<typeof TestCaseInputSchema>;

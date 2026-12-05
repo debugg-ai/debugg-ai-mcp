@@ -92,6 +92,7 @@ export async function createProjectHandler(
 
     const project = await client.createProject({
       name: input.name, platform: input.platform, teamUuid, repoUuid,
+      browserSize: input.browserSize,
     });
 
     logger.toolComplete('create_project', Date.now() - start);

@@ -5,6 +5,8 @@
  */
 
 import { buildDevRunContext } from '../utils/devRunContext.js';
+import { browserSizeContext, pickBrowserSize } from '../utils/browserSize.js';
+import { acquireSlot, releaseSlot } from '../utils/runSlots.js';
 import {
   TestPageChangesInput,
   ToolResponse,
@@ -85,23 +87,6 @@ function redactEnv(env: Record<string, any>): Record<string, any> {
 function redactAuth(auth: Record<string, any> | undefined): Record<string, any> | undefined {
   if (!auth) return undefined;
   return auth.password ? { ...auth, password: '[REDACTED]' } : auth;
-}
-
-// Concurrency control — max 2 simultaneous browser checks.
-// Additional requests queue and run when a slot opens.
-const MAX_CONCURRENT = 2;
-let running = 0;
-const queue: Array<{ resolve: () => void }> = [];
-
-async function acquireSlot(): Promise<void> {
-  if (running < MAX_CONCURRENT) { running++; return; }
-  await new Promise<void>((resolve) => queue.push({ resolve }));
-}
-
-function releaseSlot(): void {
-  running--;
-  const next = queue.shift();
-  if (next) { running++; next.resolve(); }
 }
 
 export async function testPageChangesHandler(
@@ -434,6 +419,7 @@ async function testPageChangesHandlerInner(
     if (projectUuid) {
       contextData.projectId = projectUuid;
     }
+    if (!localMode) Object.assign(contextData, browserSizeContext(input.browserSize));
     contextData.headless = true; // D7: the MCP always runs headless — no opt-out.
     contextData.devRun = await buildDevRunContext({ targetUrl: originalUrl, userProfile: input.userChrome });
     contextData.browserChoice = localMode ? 'local' : 'remote'; // lets the backend apply the cloud-browser plan gate
@@ -822,6 +808,8 @@ async function testPageChangesHandlerInner(
         (id) => client.workflows!.getExecution(id), executionUuid, finalExecution.browserSession,
       ) ?? finalExecution.browserSession;
     }
+
+    Object.assign(responsePayload, pickBrowserSize(finalExecution));
 
     logger.toolComplete('check_app_in_browser', duration);
 

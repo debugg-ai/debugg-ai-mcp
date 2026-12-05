@@ -4,7 +4,7 @@ import { executionsHandler } from '../handlers/executionsHandler.js';
 import { READ_ONLY } from './annotations.js';
 
 const DESCRIPTION = `Look up workflow executions (history of check_app_in_browser, trigger_crawl, and test-suite runs). Pass an "action":
-  - "get"  {uuid} → one execution with FULL detail (nodeExecutions, state, errorInfo) + any screenshot/gif artifacts.
+  - "get"  {uuid} → one execution with FULL detail (nodeExecutions, state, errorInfo) + any screenshot/gif artifacts. browserSize {requested, ran} is set when a large cloud browser was asked for (ran = the size that ran; null = not reported).
   - "list" {projectUuid?, status?, page?, pageSize?} → paginated execution summaries. status ∈ completed|running|failed|cancelled|pending.
 
 Tip: after a fresh check_app_in_browser run, poll action:"get" with the returned executionId until artifact URLs are available.`;

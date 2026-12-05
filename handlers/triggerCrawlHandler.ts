@@ -12,6 +12,7 @@
  */
 
 import { buildDevRunContext } from '../utils/devRunContext.js';
+import { browserSizeContext, pickBrowserSize } from '../utils/browserSize.js';
 import {
   TriggerCrawlInput,
   ToolResponse,
@@ -261,6 +262,7 @@ export async function triggerCrawlHandler(
     // --- Build contextData + env ---
     const contextData: Record<string, any> = {
       targetUrl: ctx.targetUrl ?? ctx.originalUrl,
+      ...browserSizeContext(input.browserSize),
     };
     if (projectUuid) contextData.projectId = projectUuid;
     contextData.headless = true; // D7: the MCP always runs headless — no opt-out.
@@ -393,6 +395,8 @@ export async function triggerCrawlHandler(
     if (finalExecution.browserSession) {
       responsePayload.browserSession = finalExecution.browserSession;
     }
+
+    Object.assign(responsePayload, pickBrowserSize(finalExecution));
 
     // Node output, relayed under the backend's own keys. Only the listed keys,
     // and only when the node reported them: a missing count is absent, never a

@@ -15,6 +15,7 @@
  */
 
 import { buildDevRunContext } from '../utils/devRunContext.js';
+import { browserSizeContext, pickBrowserSize } from '../utils/browserSize.js';
 import {
   ProbePageInput,
   ProbePageResult,
@@ -280,6 +281,7 @@ export async function probePageHandler(
     const captureDataByIndex: any[] = new Array(input.targets.length);
     const executionIds: string[] = [];
     const browserSessions: any[] = [];
+    const browserSizes: unknown[] = [];
     let lastExecutionDurationMs: number | undefined;
     let completedOffset = 0;
     // Executions the backend recorded as failed/error (platform-y2ob.1) —
@@ -372,6 +374,7 @@ export async function probePageHandler(
           // (cheap to send, future-proof against template field-name churn).
           includeHtml: input.includeHtml,
           captureScreenshots: input.captureScreenshots,
+          ...browserSizeContext(input.browserSize),
         };
 
         const executeResponse = await client.workflows!.executeWorkflow(templateUuid, contextData);
@@ -408,6 +411,7 @@ export async function probePageHandler(
         const executionFailed = isFailedStatus(finalExecution.status);
         if (executionFailed) failedExecutions.push(finalExecution);
         if (finalExecution.browserSession) browserSessions.push(finalExecution.browserSession);
+        if (finalExecution.browserSize) browserSizes.push(pickBrowserSize(finalExecution).browserSize);
 
         // ── Format this group's results into the shared, ORIGINAL-order arrays ──
         const captureNodes = (finalExecution.nodeExecutions ?? [])
@@ -515,6 +519,11 @@ export async function probePageHandler(
       responsePayload.browserSession = browserSessions[0];
     } else if (browserSessions.length > 1) {
       responsePayload.browserSessions = browserSessions;
+    }
+    if (browserSizes.length === 1) {
+      responsePayload.browserSize = browserSizes[0];
+    } else if (browserSizes.length > 1) {
+      responsePayload.browserSizes = browserSizes;
     }
 
     logger.toolComplete('probe_page', duration);
