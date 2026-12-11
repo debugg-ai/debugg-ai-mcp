@@ -13,6 +13,9 @@ import {
 import { config } from '../config/index.js';
 import { Logger } from '../utils/logger.js';
 import { handleExternalServiceError } from '../utils/errors.js';
+import { redactSecrets } from '../utils/redact.js';
+import { KeyedLimiter } from '../utils/keyedLimiter.js';
+import { currentCallerKey } from '../utils/requestContext.js';
 import { fetchImageAsBase64, imageContentBlock, resourceLinkBlock, artifactResourceLinks } from '../utils/imageUtils.js';
 import { DebuggAIServerClient } from '../services/index.js';
 import { TunnelProvisionError } from '../services/tunnels.js';
@@ -53,33 +56,22 @@ function getMaxTransientRetries(): number {
   return Math.min(n, 3);
 }
 
-// Concurrency control — max 2 simultaneous browser checks.
-// Additional requests queue and run when a slot opens.
+// Concurrency control — max 2 simultaneous browser checks PER CALLER.
+// Additional requests from the same caller queue; other callers are unaffected.
 const MAX_CONCURRENT = 2;
-let running = 0;
-const queue: Array<{ resolve: () => void }> = [];
-
-async function acquireSlot(): Promise<void> {
-  if (running < MAX_CONCURRENT) { running++; return; }
-  await new Promise<void>((resolve) => queue.push({ resolve }));
-}
-
-function releaseSlot(): void {
-  running--;
-  const next = queue.shift();
-  if (next) { running++; next.resolve(); }
-}
+const limiter = new KeyedLimiter(MAX_CONCURRENT);
 
 export async function testPageChangesHandler(
   input: TestPageChangesInput,
   context: ToolContext,
   progressCallback?: ProgressCallback
 ): Promise<ToolResponse> {
-  await acquireSlot();
+  const callerKey = currentCallerKey();
+  await limiter.acquire(callerKey);
   try {
     return await testPageChangesHandlerInner(input, context, progressCallback);
   } finally {
-    releaseSlot();
+    limiter.release(callerKey);
   }
 }
 
@@ -290,7 +282,7 @@ async function testPageChangesHandlerInner(
     if (input.password) env.password = input.password;
 
     // --- Execute ---
-    logger.info('Sending contextData', { contextData, env: Object.keys(env).length > 0 ? env : undefined });
+    logger.info('Sending contextData', { contextData, env: Object.keys(env).length > 0 ? redactSecrets(env) : undefined });
     if (progressCallback) {
       await progressCallback({ progress: 3, total: TOTAL_STEPS, message: 'Queuing workflow execution...' });
     }

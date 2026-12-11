@@ -5,6 +5,16 @@ All notable changes to the DebuggAI MCP project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security — hosted HTTP transport hardening (3.5.x patch line)
+
+- Run screenshots are fetched only from our artifact hosts (https, no redirects, 15 MB and `image/*` cap); other URLs named by workflow output are ignored. Extra hosts: `DEBUGGAI_ARTIFACT_HOSTS`.
+- HTTP request bodies are capped per chunk before buffering, with at most 16 bodies read at once (413 / 503).
+- The browser-check concurrency limit (2) is now per caller, not process-wide.
+- The repo-name to project and template caches are keyed by caller.
+- Passwords, tokens and keys are redacted recursively in all log output.
+
 ## [3.5.1]
 
 ### Fixed — default OAuth issuer points at the Django AS

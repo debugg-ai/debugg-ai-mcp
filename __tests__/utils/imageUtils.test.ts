@@ -37,7 +37,7 @@ describe('fetchImageAsBase64', () => {
       makeAxiosResponse(bytes.buffer, 'image/png')
     );
 
-    const result = await fetchImageAsBase64('https://example.com/img.png');
+    const result = await fetchImageAsBase64('https://bucket.s3.amazonaws.com/img.png');
     expect(result).not.toBeNull();
     expect(result!.mimeType).toBe('image/png');
     expect(typeof result!.data).toBe('string');
@@ -52,7 +52,7 @@ describe('fetchImageAsBase64', () => {
       makeAxiosResponse(bytes.buffer, 'image/jpeg; charset=utf-8')
     );
 
-    const result = await fetchImageAsBase64('https://example.com/photo.jpg');
+    const result = await fetchImageAsBase64('https://bucket.s3.amazonaws.com/photo.jpg');
     expect(result).not.toBeNull();
     expect(result!.mimeType).toBe('image/jpeg');
   });
@@ -63,7 +63,7 @@ describe('fetchImageAsBase64', () => {
       makeAxiosResponse(bytes.buffer, undefined)
     );
 
-    const result = await fetchImageAsBase64('https://example.com/anim.gif');
+    const result = await fetchImageAsBase64('https://bucket.s3.amazonaws.com/anim.gif');
     expect(result).not.toBeNull();
     expect(result!.mimeType).toBe('image/gif');
   });
@@ -72,7 +72,7 @@ describe('fetchImageAsBase64', () => {
     const bytes = new Uint8Array([1]);
     mockAxiosGet.mockResolvedValueOnce(makeAxiosResponse(bytes.buffer, ''));
 
-    const result = await fetchImageAsBase64('https://example.com/photo.jpg');
+    const result = await fetchImageAsBase64('https://bucket.s3.amazonaws.com/photo.jpg');
     expect(result!.mimeType).toBe('image/jpeg');
   });
 
@@ -80,7 +80,7 @@ describe('fetchImageAsBase64', () => {
     const bytes = new Uint8Array([1]);
     mockAxiosGet.mockResolvedValueOnce(makeAxiosResponse(bytes.buffer, ''));
 
-    const result = await fetchImageAsBase64('https://example.com/photo.jpeg');
+    const result = await fetchImageAsBase64('https://bucket.s3.amazonaws.com/photo.jpeg');
     expect(result!.mimeType).toBe('image/jpeg');
   });
 
@@ -88,7 +88,7 @@ describe('fetchImageAsBase64', () => {
     const bytes = new Uint8Array([1]);
     mockAxiosGet.mockResolvedValueOnce(makeAxiosResponse(bytes.buffer, ''));
 
-    const result = await fetchImageAsBase64('https://example.com/photo.webp');
+    const result = await fetchImageAsBase64('https://bucket.s3.amazonaws.com/photo.webp');
     expect(result!.mimeType).toBe('image/webp');
   });
 
@@ -96,14 +96,14 @@ describe('fetchImageAsBase64', () => {
     const bytes = new Uint8Array([1]);
     mockAxiosGet.mockResolvedValueOnce(makeAxiosResponse(bytes.buffer, ''));
 
-    const result = await fetchImageAsBase64('https://example.com/image.bmp');
+    const result = await fetchImageAsBase64('https://bucket.s3.amazonaws.com/image.bmp');
     expect(result!.mimeType).toBe('image/png');
   });
 
   test('returns null when axios throws (network error)', async () => {
     mockAxiosGet.mockRejectedValueOnce(new Error('Network Error'));
 
-    const result = await fetchImageAsBase64('https://example.com/img.png');
+    const result = await fetchImageAsBase64('https://bucket.s3.amazonaws.com/img.png');
     expect(result).toBeNull();
   });
 
@@ -113,7 +113,7 @@ describe('fetchImageAsBase64', () => {
     });
     mockAxiosGet.mockRejectedValueOnce(err);
 
-    const result = await fetchImageAsBase64('https://example.com/missing.png');
+    const result = await fetchImageAsBase64('https://bucket.s3.amazonaws.com/missing.png');
     expect(result).toBeNull();
   });
 
@@ -121,7 +121,7 @@ describe('fetchImageAsBase64', () => {
     const bytes = new Uint8Array([1]);
     mockAxiosGet.mockResolvedValueOnce(makeAxiosResponse(bytes.buffer, ''));
 
-    const result = await fetchImageAsBase64('https://example.com/photo.gif?w=100&h=100');
+    const result = await fetchImageAsBase64('https://bucket.s3.amazonaws.com/photo.gif?w=100&h=100');
     expect(result!.mimeType).toBe('image/gif');
   });
 });
