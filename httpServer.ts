@@ -20,6 +20,7 @@
 import { createServer, IncomingMessage, ServerResponse, Server as HttpServer } from 'node:http';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { createBodyReader, BodyTooLargeError, TooManyBodiesError } from './utils/boundedBody.js';
 import { runWithApiKey } from './utils/requestContext.js';
 import { Logger } from './utils/index.js';
 
@@ -71,25 +72,8 @@ function unauthorized(res: ServerResponse): void {
   );
 }
 
-function readJsonBody(req: IncomingMessage): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    let data = '';
-    let aborted = false;
-    req.on('data', (chunk) => {
-      data += chunk;
-      if (data.length > MAX_BODY_BYTES && !aborted) {
-        aborted = true;
-        reject(new Error('request body too large'));
-      }
-    });
-    req.on('end', () => {
-      if (aborted) return;
-      if (!data) return resolve(undefined);
-      try { resolve(JSON.parse(data)); } catch (e) { reject(e); }
-    });
-    req.on('error', reject);
-  });
-}
+const MAX_CONCURRENT_BODIES = 16;
+const readJsonBody = createBodyReader(MAX_BODY_BYTES, MAX_CONCURRENT_BODIES);
 
 /** Start the stateless Streamable HTTP server. Resolves to the listening server. */
 export async function startHttpServer(opts: HttpServerOptions): Promise<HttpServer> {
@@ -119,7 +103,16 @@ export async function startHttpServer(opts: HttpServerOptions): Promise<HttpServ
       if (req.method === 'POST') {
         try {
           body = await readJsonBody(req);
-        } catch {
+        } catch (e) {
+          if (e instanceof BodyTooLargeError) {
+            res.setHeader('Connection', 'close');
+            sendJson(res, 413, { error: 'invalid_request', error_description: 'Request body too large' });
+            req.destroy();
+            return;
+          }
+          if (e instanceof TooManyBodiesError) {
+            return sendJson(res, 503, { error: 'server_busy', error_description: 'Too many concurrent requests' }, { 'Retry-After': '1' });
+          }
           return sendJson(res, 400, { error: 'invalid_request', error_description: 'Request body must be valid JSON' });
         }
       }

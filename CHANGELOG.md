@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security — hosted HTTP transport hardening (3.5.x patch line)
+
+- Run screenshots are fetched only from our artifact hosts (https, no redirects, 15 MB and `image/*` cap); other URLs named by workflow output are ignored. Extra hosts: `DEBUGGAI_ARTIFACT_HOSTS`.
+- HTTP request bodies are capped per chunk before buffering, with at most 16 bodies read at once (413 / 503).
+- The browser-check concurrency limit (2) is now per caller, not process-wide.
+- The repo-name to project and template caches are keyed by caller.
+- Passwords, tokens and keys are redacted recursively in all log output.
+
 ### Fixed — `loginSummary` on an already signed-in page
 - A URL-prefilled sign-in or restored session leaves no login form to submit. When the server marks such a record `alreadySignedIn`, `loginSummary` says `signedIn: true` and counts it under `alreadySignedIn`.
 
