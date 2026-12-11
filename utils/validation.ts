@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import { MCPError, MCPErrorCode } from '../types/index.js';
 import { Logger } from './logger.js';
+import { redactSecrets } from './redact.js';
 
 const logger = new Logger({ module: 'validation' });
 
@@ -30,7 +31,7 @@ export function validateInput<T>(
       logger.error('Input validation failed', { 
         toolName,
         validationErrors,
-        input: typeof input === 'object' ? JSON.stringify(input) : input 
+        input: typeof input === 'object' ? JSON.stringify(redactSecrets(input)) : input 
       });
 
       throw new MCPError(
