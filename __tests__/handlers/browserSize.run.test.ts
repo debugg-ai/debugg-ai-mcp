@@ -49,6 +49,7 @@ jest.unstable_mockModule('../../services/localBrowser.js', () => ({
   localCapture,
   localBrowserEnabled: jest.fn(() => true),
   findChrome: jest.fn(() => '/chrome'),
+  hasLocalBrowser: jest.fn(() => true),
 }));
 
 let checkApp: typeof import('../../handlers/testPageChangesHandler.js').testPageChangesHandler;
