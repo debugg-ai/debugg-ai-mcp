@@ -1,10 +1,10 @@
 /** A selector that also matches a hidden honeypot field must hit the field a person can see. Real Chrome. */
 import { describe, test, expect, afterAll } from '@jest/globals';
 import http from 'node:http';
-import { findChrome } from '../../services/localBrowser.js';
+import { hasLocalBrowser } from '../../services/localBrowser.js';
 import { OpRunner } from '../../services/localExecutor/opRunner.js';
 
-const live = findChrome() ? describe : describe.skip;
+const live = hasLocalBrowser() ? describe : describe.skip;
 const PAGE = `<title>f</title>
 <input id=trap1 name=email style="position:absolute;left:-5000px">
 <input id=trap2 name=email style="opacity:0;position:absolute">

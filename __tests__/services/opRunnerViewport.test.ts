@@ -1,10 +1,10 @@
 /** Local runner: the requested window size reaches Chrome, and finalScreenshot returns the last page. */
 import { describe, test, expect, afterAll } from '@jest/globals';
 import http from 'node:http';
-import { findChrome } from '../../services/localBrowser.js';
+import { hasLocalBrowser } from '../../services/localBrowser.js';
 import { OpRunner } from '../../services/localExecutor/opRunner.js';
 
-const live = findChrome() ? describe : describe.skip;
+const live = hasLocalBrowser() ? describe : describe.skip;
 live('OpRunner viewport + finalScreenshot (real Chrome)', () => {
   let app: http.Server;
   afterAll(() => { app?.close(); });
