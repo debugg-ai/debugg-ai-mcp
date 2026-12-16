@@ -1,6 +1,6 @@
 import { describe, test, expect, beforeAll, afterAll } from '@jest/globals';
 import http from 'node:http';
-import { findChrome } from '../../services/localBrowser.js';
+import { hasLocalBrowser } from '../../services/localBrowser.js';
 import { sealTo } from '../../services/localExecutor/credentialBox.js';
 import { FakeCloud } from '../helpers/fakeCloud.js';
 
@@ -103,7 +103,7 @@ describe('localNoCredentialsHint', () => {
   });
 });
 
-const live = findChrome() ? describe : describe.skip;
+const live = hasLocalBrowser() ? describe : describe.skip;
 live('prepareLocalRun (fake backend, real Chrome)', () => {
   test('creates the session, serves commands after begin(), tears down on end()', async () => {
     const app = http.createServer((_q, s) => { s.writeHead(200, { 'content-type': 'text/html' }); s.end('<title>Local App</title>'); });

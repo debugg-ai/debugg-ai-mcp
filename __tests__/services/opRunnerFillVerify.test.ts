@@ -1,10 +1,10 @@
 /** fill must not report ok when the page wiped the value (post-load rehydrate/redirect). Real Chrome. */
 import { describe, test, expect, afterAll } from '@jest/globals';
 import http from 'node:http';
-import { findChrome } from '../../services/localBrowser.js';
+import { hasLocalBrowser } from '../../services/localBrowser.js';
 import { OpRunner } from '../../services/localExecutor/opRunner.js';
 
-const live = findChrome() ? describe : describe.skip;
+const live = hasLocalBrowser() ? describe : describe.skip;
 const page = (wipes: number) =>
   `<title>f</title><input id=e><script>let n=0;e.addEventListener('input',()=>{ if(n++<${wipes}) setTimeout(()=>{e.value=''},30) })</script>`;
 

@@ -1,8 +1,8 @@
 /**
  * Local Chrome capture for probe_page (bead jpw3.1 / jpw3.2).
  *
- * Launches the user's installed Chrome through playwright-core on THIS machine
- * and captures a page directly — no tunnel, no cloud browser, nothing uploaded.
+ * Launches a browser (see automationBrowser.ts) through playwright-core on THIS
+ * machine and captures a page directly — no tunnel, no cloud browser, nothing uploaded.
  * Everything stays local: screenshots are returned inline and also written under
  * ~/.debugg-ai/captures (0600).
  *
@@ -17,6 +17,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { installNavigationGuard, isLoopbackHost } from './navigationGuard.js';
+import { launchTarget, type LaunchTarget } from './automationBrowser.js';
+
+export { findChrome, hasLocalBrowser } from './automationBrowser.js';
 
 export class LocalBrowserError extends Error {
   constructor(message: string, public readonly code: string, public readonly details?: Record<string, unknown>) {
@@ -108,20 +111,6 @@ export function profileDir(env: NodeJS.ProcessEnv = process.env): string {
   return env.DEBUGGAI_CHROME_PROFILE_DIR || path.join(debuggHome(env), 'chrome-profile');
 }
 
-/** Well-known Chrome locations; DEBUGGAI_CHROME_PATH wins. undefined => let playwright try channel 'chrome'. */
-export function findChrome(env: NodeJS.ProcessEnv = process.env): string | undefined {
-  if (env.DEBUGGAI_CHROME_PATH) return env.DEBUGGAI_CHROME_PATH;
-  const candidates = process.platform === 'darwin'
-    ? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium']
-    : process.platform === 'win32'
-      ? [
-          `${env.PROGRAMFILES ?? 'C:\\Program Files'}\\Google\\Chrome\\Application\\chrome.exe`,
-          `${env['PROGRAMFILES(X86)'] ?? 'C:\\Program Files (x86)'}\\Google\\Chrome\\Application\\chrome.exe`,
-        ]
-      : ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
-  return candidates.find((p) => fs.existsSync(p));
-}
-
 async function loadPlaywright(): Promise<typeof import('playwright-core')> {
   try {
     return await import('playwright-core');
@@ -161,9 +150,10 @@ export const USER_CHROME_IGNORE_DEFAULT_ARGS = ['--use-mock-keychain', '--passwo
 
 export async function launch(opts: { headless: boolean; useProfile: boolean; viewport?: { width: number; height: number }; userChrome?: string; allowedDomains?: string[] }) {
   const pw = await loadPlaywright();
-  const executablePath = findChrome();
-  const base = { headless: opts.headless, ...(opts.headless ? {} : { args: HEADED_QUIET_ARGS }), ...(executablePath ? { executablePath } : { channel: 'chrome' as const }) };
+  let target: LaunchTarget | undefined;
   try {
+    target = await launchTarget(pw);
+    const base = { headless: opts.headless, ...(opts.headless ? {} : { args: HEADED_QUIET_ARGS }), ...target };
     if (opts.userChrome) {
       const { cloneChromeProfile } = await import('./chromeProfileClone.js');
       const clone = cloneChromeProfile(opts.userChrome);
@@ -174,7 +164,9 @@ export async function launch(opts: { headless: boolean; useProfile: boolean; vie
         const cookies = loadUserChromeCookies(path.join(clone.userDataDir, clone.profileDirectory), opts.allowedDomains ?? []);
         const context = await pw.chromium.launchPersistentContext(clone.userDataDir, {
           ...base, args: [...((base as { args?: string[] }).args ?? []), `--profile-directory=${clone.profileDirectory}`],
-          ignoreDefaultArgs: USER_CHROME_IGNORE_DEFAULT_ARGS, viewport: opts.viewport ?? { width: 1280, height: 800 },
+          // Off macOS only: there the copy's cookies are re-added below, and dropping the mock keychain
+          // would make Chrome for Testing prompt for a keychain item of its own.
+          ...(process.platform === 'darwin' ? {} : { ignoreDefaultArgs: USER_CHROME_IGNORE_DEFAULT_ARGS }), viewport: opts.viewport ?? { width: 1280, height: 800 },
         });
         if (cookies.length) await context.addCookies(cookies);
         await installRefreshGuard(context as never);   // never rotate the real login's refresh token
@@ -196,7 +188,9 @@ export async function launch(opts: { headless: boolean; useProfile: boolean; vie
       throw new LocalBrowserError(`The MCP's Chrome profile (${profileDir()}) is already open in another Chrome window. Close it and retry.`, 'PROFILE_LOCKED');
     }
     if (/Executable doesn't exist|Failed to launch|chrome.*not found|distribution/i.test(msg)) {
-      throw new LocalBrowserError(`Could not start Chrome (${executablePath ?? "channel 'chrome'"}). Install Google Chrome or set DEBUGGAI_CHROME_PATH. Detail: ${msg.split('\n')[0]}`, 'CHROME_NOT_FOUND');
+      const tried = target && 'executablePath' in target ? target.executablePath : (target?.channel ?? 'download');
+      const fix = process.platform === 'darwin' ? 'Run `npx playwright-core install chromium` or set DEBUGGAI_CHROME_PATH.' : 'Install Google Chrome or set DEBUGGAI_CHROME_PATH.';
+      throw new LocalBrowserError(`Could not start Chrome (${tried}). ${fix} Detail: ${msg.split('\n')[0]}`, 'CHROME_NOT_FOUND');
     }
     throw err;
   }

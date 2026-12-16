@@ -7,7 +7,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { localCapture, localBrowserEnabled, findChrome, hostAllowed, resolveAllowedDomains, LocalBrowserError } from '../../services/localBrowser.js';
+import { localCapture, localBrowserEnabled, findChrome, hostAllowed, resolveAllowedDomains, LocalBrowserError, hasLocalBrowser } from '../../services/localBrowser.js';
 
 describe('profile allowlist (bead jpw3.3)', () => {
   test('hostAllowed: exact + subdomain, not suffix tricks', () => {
@@ -43,7 +43,7 @@ describe('local browser gating', () => {
   });
 });
 
-const live = findChrome() ? describe : describe.skip;
+const live = hasLocalBrowser() ? describe : describe.skip;
 live('local capture (real Chrome)', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dbg-local-'));
   let server: http.Server;

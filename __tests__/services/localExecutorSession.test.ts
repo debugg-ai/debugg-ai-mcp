@@ -7,7 +7,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { findChrome } from '../../services/localBrowser.js';
+import { hasLocalBrowser } from '../../services/localBrowser.js';
 import { OpRunner } from '../../services/localExecutor/opRunner.js';
 import { runExecutorSession, type AttachInfo } from '../../services/localExecutor/session.js';
 import { HttpExecutorTransport } from '../../services/localExecutor/httpTransport.js';
@@ -29,7 +29,7 @@ describe('runner gating', () => {
 const ATTACH: AttachInfo = { executor_version: 'test', ops_supported: OpRunner.supportedOps(), browser: { name: 'chrome', headless: true }, profile: 'ephemeral', credential_labels: ['admin'] };
 const LIMITS = { heartbeat_s: 0.1, lease_s: 2, max_inline_bytes: 1_000_000, max_batch: 1 };
 
-const live = findChrome() ? describe : describe.skip;
+const live = hasLocalBrowser() ? describe : describe.skip;
 live('executor session (real Chrome, fake cloud)', () => {
   let app: http.Server; let base = '';
   let seenPw = '';

@@ -9,7 +9,7 @@ import { config } from '../config/index.js';
 import { logger } from '../utils/logger.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { localBrowserEnabled, LocalBrowserError, LOCAL_UNAVAILABLE_MESSAGE, findChrome, resolveAllowedDomains, debuggHome, ensurePrivateDir } from '../services/localBrowser.js';
+import { localBrowserEnabled, LocalBrowserError, LOCAL_UNAVAILABLE_MESSAGE, hasLocalBrowser, resolveAllowedDomains, debuggHome, ensurePrivateDir } from '../services/localBrowser.js';
 import { OpRunner } from '../services/localExecutor/opRunner.js';
 import { runExecutorSession, type SessionEnd } from '../services/localExecutor/session.js';
 import { HttpExecutorTransport } from '../services/localExecutor/httpTransport.js';
@@ -75,8 +75,8 @@ export function planRequiredFromError(err: unknown, mode: 'local' | 'remote' = '
 }
 
 /**
- * Which browser runs this call. An explicit `browser` always wins. Unset: your own Chrome when it is
- * installed, the server is not the hosted one, or the call asks for something only local can do
+ * Which browser runs this call. An explicit `browser` always wins. Unset: a browser on this machine when
+ * it can run one, the server is not the hosted one, or the call asks for something only local can do
  * (useProfile); otherwise the cloud browser. A large browser only exists in the cloud, so unset +
  * browserSize 'large' is the cloud browser unless a local profile was asked for.
  */
@@ -86,7 +86,7 @@ export function chooseBrowser(input: Pick<TestPageChangesInput, 'browser' | 'use
   if (input.useProfile || input.userChrome) return { mode: 'local', auto: false }; // a profile only exists on this machine
   if (input.browserSize === 'large') return { mode: 'remote', auto: false };
   const hosted = env?.hosted ?? !localBrowserEnabled();
-  const chrome = env?.chrome ?? !!findChrome();
+  const chrome = env?.chrome ?? hasLocalBrowser();
   return hosted || !chrome ? { mode: 'remote', auto: false } : { mode: 'local', auto: true };
 }
 
