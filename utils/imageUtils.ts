@@ -3,25 +3,64 @@
  */
 
 import axios from 'axios';
+import { config } from '../config/index.js';
+
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+
+/** Host suffixes that serve our run artifacts (S3 / CDN). Tunnel hosts are user-controlled and never allowed. */
+const ARTIFACT_HOST_SUFFIXES = ['.amazonaws.com', '.debugg.ai'];
+
+function extraArtifactHosts(): string[] {
+  return (process.env.DEBUGGAI_ARTIFACT_HOSTS || '')
+    .split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
+}
 
 /**
- * Fetch an image from a URL and return its base64-encoded data + MIME type.
- * Returns null on any error (image embedding is always best-effort).
+ * True only for URLs we are willing to fetch server-side: https on the default
+ * port, no embedded credentials, host in our artifact allow-list; or the
+ * configured API origin itself (local dev / self-hosted). Workflow node output
+ * is caller-influenced, so anything else (internal IPs, metadata endpoints,
+ * arbitrary sites) is refused.
+ */
+export function isAllowedArtifactUrl(raw: string): boolean {
+  let u: URL;
+  try { u = new URL(raw); } catch { return false; }
+  if (u.username || u.password) return false;
+  try {
+    if (u.origin === new URL(config.api.baseUrl).origin) return true;
+  } catch { /* fall through */ }
+  if (u.protocol !== 'https:' || u.port) return false;
+  const host = u.hostname.toLowerCase();
+  if (/(^|\.)(ngrok|tunnel)(\.|$)/.test(host)) return false;
+  if (extraArtifactHosts().includes(host)) return true;
+  return ARTIFACT_HOST_SUFFIXES.some((suf) => host.endsWith(suf));
+}
+
+/**
+ * Fetch an image from one of our artifact hosts and return its base64-encoded
+ * data + MIME type. Returns null on any error or refusal (image embedding is
+ * always best-effort). No redirects are followed; size and type are capped.
  */
 export async function fetchImageAsBase64(
   url: string
 ): Promise<{ data: string; mimeType: string } | null> {
+  if (!isAllowedArtifactUrl(url)) return null;
   try {
     const response = await axios.get<ArrayBuffer>(url, {
       responseType: 'arraybuffer',
       timeout: 15_000,
       headers: { Accept: 'image/*' },
+      maxRedirects: 0,
+      maxContentLength: MAX_IMAGE_BYTES,
+      maxBodyLength: MAX_IMAGE_BYTES,
     });
+    const rawContentType = ((response.headers?.['content-type'] as string | undefined) ?? '').split(';')[0].trim().toLowerCase();
+    const opaque = rawContentType === '' || rawContentType === 'application/octet-stream' || rawContentType === 'binary/octet-stream';
+    if (!opaque && !rawContentType.startsWith('image/')) return null;
     const buffer = Buffer.from(response.data);
-    const base64 = buffer.toString('base64');
-    const rawContentType = (response.headers['content-type'] as string | undefined) ?? '';
-    const mimeType = rawContentType.split(';')[0].trim() || inferMimeFromUrl(url);
-    return { data: base64, mimeType };
+    if (buffer.length > MAX_IMAGE_BYTES) return null;
+    const mimeType = opaque ? inferMimeFromUrl(url) : rawContentType;
+    return { data: buffer.toString('base64'), mimeType };
   } catch {
     return null;
   }

@@ -6,6 +6,7 @@
 import winston from 'winston';
 import { config } from '../config/index.js';
 import { LogContext } from '../types/index.js';
+import { redactSecrets } from './redact.js';
 
 /**
  * Create winston logger instance
@@ -66,10 +67,10 @@ const createLogger = (): winston.Logger => {
 let _logger: winston.Logger | undefined;
 
 export const logger = {
-  error: (message: string, meta?: any) => getLogger().error(message, meta),
-  warn: (message: string, meta?: any) => getLogger().warn(message, meta),
-  info: (message: string, meta?: any) => getLogger().info(message, meta),
-  debug: (message: string, meta?: any) => getLogger().debug(message, meta),
+  error: (message: string, meta?: any) => getLogger().error(message, redactSecrets(meta) as any),
+  warn: (message: string, meta?: any) => getLogger().warn(message, redactSecrets(meta) as any),
+  info: (message: string, meta?: any) => getLogger().info(message, redactSecrets(meta) as any),
+  debug: (message: string, meta?: any) => getLogger().debug(message, redactSecrets(meta) as any),
 };
 
 function getLogger(): winston.Logger {
@@ -171,20 +172,7 @@ export class Logger {
    * Sanitize input data for logging (remove sensitive information)
    */
   private sanitizeInput(input: any): any {
-    if (typeof input !== 'object' || input === null) {
-      return input;
-    }
-
-    const sanitized = { ...input };
-    const sensitiveKeys = ['password', 'token', 'key', 'secret', 'apiKey'];
-    
-    for (const key of Object.keys(sanitized)) {
-      if (sensitiveKeys.some(sensitive => key.toLowerCase().includes(sensitive))) {
-        sanitized[key] = '[REDACTED]';
-      }
-    }
-
-    return sanitized;
+    return redactSecrets(input);
   }
 }
 

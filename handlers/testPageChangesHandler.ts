@@ -94,11 +94,11 @@ export async function testPageChangesHandler(
   context: ToolContext,
   progressCallback?: ProgressCallback
 ): Promise<ToolResponse> {
-  await acquireSlot();
+  const slotKey = await acquireSlot();
   try {
     return await testPageChangesHandlerInner(input, context, progressCallback);
   } finally {
-    releaseSlot();
+    releaseSlot(slotKey);
   }
 }
 

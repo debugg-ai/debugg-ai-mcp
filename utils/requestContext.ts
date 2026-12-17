@@ -14,6 +14,7 @@
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { createHash } from 'node:crypto';
 
 interface RequestStore {
   apiKey?: string;
@@ -29,4 +30,15 @@ export function runWithApiKey<T>(apiKey: string | undefined, fn: () => T): T {
 /** The request-scoped API key if inside runWithApiKey(), else undefined (stdio). */
 export function currentApiKey(): string | undefined {
   return storage.getStore()?.apiKey;
+}
+
+/**
+ * Stable, non-reversible identity of the current caller, for keying per-user
+ * state (caches, concurrency slots). 'local' outside an HTTP request (stdio is
+ * single-user). Never returns the raw token.
+ */
+export function currentCallerKey(): string {
+  const k = currentApiKey();
+  if (!k) return 'local';
+  return 'u:' + createHash('sha256').update(k).digest('hex').slice(0, 16);
 }

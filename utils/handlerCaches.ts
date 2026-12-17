@@ -14,6 +14,7 @@
  * stale UUIDs).
  */
 
+import { currentCallerKey } from './requestContext.js';
 import { Telemetry, TelemetryEvents } from './telemetry.js';
 
 type TemplateLookup = (name: string) => Promise<{ uuid: string; name: string } | null>;
@@ -30,7 +31,8 @@ export async function getCachedTemplateUuid(
   name: string,
   lookup: TemplateLookup,
 ): Promise<string | null> {
-  const cached = templateUuidByName.get(name);
+  const ck = `${currentCallerKey()}|${name}`;
+  const cached = templateUuidByName.get(ck);
   if (cached) {
     Telemetry.capture(TelemetryEvents.TEMPLATE_LOOKUP, { templateName: name, hit: true });
     return cached;
@@ -44,7 +46,7 @@ export async function getCachedTemplateUuid(
     found: !!template,
   });
   if (!template) return null;
-  templateUuidByName.set(name, template.uuid);
+  templateUuidByName.set(ck, template.uuid);
   return template.uuid;
 }
 
@@ -56,7 +58,8 @@ export async function getCachedProjectUuid(
   repoName: string,
   lookup: ProjectLookup,
 ): Promise<string | undefined> {
-  const cached = projectUuidByRepo.get(repoName);
+  const ck = `${currentCallerKey()}|${repoName}`;
+  const cached = projectUuidByRepo.get(ck);
   if (cached) {
     Telemetry.capture(TelemetryEvents.PROJECT_LOOKUP, { repoName, hit: true });
     return cached;
@@ -70,7 +73,7 @@ export async function getCachedProjectUuid(
     found: !!project,
   });
   if (!project) return undefined;
-  projectUuidByRepo.set(repoName, project.uuid);
+  projectUuidByRepo.set(ck, project.uuid);
   return project.uuid;
 }
 
