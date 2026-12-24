@@ -24,6 +24,8 @@ export interface OpRunnerOptions {
   /** local_only: screenshots are written to disk and only a 1x1 PNG goes to the cloud. */
   screenshots?: 'cloud' | 'local_only';
   viewport?: { width: number; height: number };
+  /** Record every page to a .webm in this directory; the files are final once the browser is closed (see finishRecording). */
+  recordVideoDir?: string;
   maxInlineBytes?: number;
   signal?: AbortSignal;
   defaultTimeoutMs?: number;
@@ -45,6 +47,7 @@ export class OpRunner {
   private nextPage = 1;
   private currentId = '';
   private closed = false;
+  private videos: Array<NonNullable<ReturnType<Page['video']>>> = [];
   private blocked: string[] = [];
   private uploader?: (url: string, contentType: string, bytes: Uint8Array) => Promise<string>;
   /** Set once the session exists (auth headers are known only then). Without it, uploads fall back to an unauthenticated PUT. */
@@ -64,7 +67,7 @@ export class OpRunner {
     if (allowed.length === 0) {
       throw new LocalBrowserError('A local session needs a non-empty domain allowlist (allowedDomains, or DEBUGGAI_PROFILE_ALLOWED_DOMAINS for profile sessions).', 'ALLOWLIST_REQUIRED');
     }
-    const { context, close } = await launch({ headless: opts.headless !== false, useProfile: !!opts.useProfile, userChrome: opts.userChrome, allowedDomains: allowed, viewport: opts.viewport });
+    const { context, close } = await launch({ headless: opts.headless !== false, useProfile: !!opts.useProfile, userChrome: opts.userChrome, allowedDomains: allowed, viewport: opts.viewport, recordVideoDir: opts.recordVideoDir });
     try {
       const r = new OpRunner(context, close, { ...opts, allowedDomains: allowed });
       const vp = opts.viewport ?? { width: 1280, height: 800 };
@@ -81,6 +84,7 @@ export class OpRunner {
   private register(pg: Page): string {
     const id = `p${this.nextPage++}`;
     this.pages.set(id, pg); this.ids.set(pg, id); this.currentId = id;
+    const video = pg.video(); if (video) this.videos.push(video);
     pg.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') this.emit({ type: 'console', level: m.type(), text: m.text().slice(0, 500) }); });
     pg.on('pageerror', (e) => this.emit({ type: 'console', level: 'error', text: e.message.slice(0, 500) }));
     pg.on('response', (r) => { if (r.status() >= 400) this.emit({ type: 'request_failed', url: stripQuery(r.url()), status: r.status() }); });
@@ -431,6 +435,15 @@ export class OpRunner {
         horizontalOverflowPx: Math.max(0, f.sw - f.cw), scrollY: f.sy, scrollHeight: f.sh, passwordFieldVisible: f.pw, text: f.text,
       };
     } catch { return null; }
+  }
+
+  /** Close the browser context so the videos are written out, then return their paths (first page first). Empty when recording was off. The browser itself is closed by close(). */
+  async finishRecording(): Promise<string[]> {
+    // Closing the CONTEXT is what finalizes the videos; closing the browser first loses them.
+    await this.context.close().catch(() => {});
+    const paths: string[] = [];
+    for (const v of this.videos) { try { paths.push(await v.path()); } catch { /* page never produced a video */ } }
+    return paths;
   }
 
   async close(): Promise<void> {

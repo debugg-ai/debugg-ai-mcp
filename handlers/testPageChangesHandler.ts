@@ -849,6 +849,13 @@ async function testPageChangesHandlerInner(
         if (check) responsePayload.reportCheck = check;
       }
     }
+    // Local runs: the cloud never saw this browser, so it has no recording; the MCP records it and says where the file is.
+    if (localRun) {
+      const rec = await localRun.finishRecording().catch((e) => { logger.warn(`local recording failed: ${e instanceof Error ? e.message : e}`); return null; });
+      responsePayload.localRecording = rec
+        ? { status: 'ready', ...rec }
+        : { status: input.recordVideo === false ? 'off' : 'none', reason: input.recordVideo === false ? 'recordVideo is false' : 'the browser produced no video' };
+    }
     const sanitizedPayload = sanitizeResponseUrls(responsePayload, ctx);
     const content: ToolResponse['content'] = [
       { type: 'text', text: JSON.stringify(sanitizedPayload, null, 2) },

@@ -52,7 +52,10 @@ export async function runExecutorSession(o: SessionOptions): Promise<{ ended: Se
     transport.heartbeat().then((r) => {
       lastContact = Date.now();
       if (r.cancel) finish('cancelled'); else if (r.drain) finish('drained');
-    }).catch(() => { if (Date.now() - lastContact > limits.lease_s * 1000) finish('lease_lost'); });
+    }).catch((err) => {
+      logger.warn(`executor heartbeat failed (${Math.round((Date.now() - lastContact) / 1000)}s since last contact, lease ${limits.lease_s}s): ${err instanceof Error ? err.message : err}`);
+      if (Date.now() - lastContact > limits.lease_s * 1000) finish('lease_lost');
+    });
   }, Math.max(limits.heartbeat_s * 1000, 50));
 
   const done = new Map<string, CommandResult>(); // idempotent replays
