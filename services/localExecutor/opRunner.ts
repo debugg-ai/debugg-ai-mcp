@@ -67,11 +67,22 @@ export class OpRunner {
     if (allowed.length === 0) {
       throw new LocalBrowserError('A local session needs a non-empty domain allowlist (allowedDomains, or DEBUGGAI_PROFILE_ALLOWED_DOMAINS for profile sessions).', 'ALLOWLIST_REQUIRED');
     }
-    const { context, close } = await launch({ headless: opts.headless !== false, useProfile: !!opts.useProfile, userChrome: opts.userChrome, allowedDomains: allowed, viewport: opts.viewport, recordVideoDir: opts.recordVideoDir });
+    const launchWith = (recordVideoDir?: string) => launch({ headless: opts.headless !== false, useProfile: !!opts.useProfile, userChrome: opts.userChrome, allowedDomains: allowed, viewport: opts.viewport, recordVideoDir });
+    let { context, close } = await launchWith(opts.recordVideoDir);
     try {
-      const r = new OpRunner(context, close, { ...opts, allowedDomains: allowed });
       const vp = opts.viewport ?? { width: 1280, height: 800 };
-      const first = context.pages()[0] ?? await context.newPage();
+      let first: Page;
+      try { first = context.pages()[0] ?? await context.newPage(); }
+      catch (err) {
+        // Playwright's recorder needs its own ffmpeg binary, which a Chrome-only machine lacks.
+        // Losing the recording must not lose the run: reopen without it.
+        if (!opts.recordVideoDir || !/ffmpeg/i.test(err instanceof Error ? err.message : String(err))) throw err;
+        await close().catch(() => {});
+        ({ context, close } = await launchWith(undefined));
+        opts = { ...opts, recordVideoDir: undefined };
+        first = context.pages()[0] ?? await context.newPage();
+      }
+      const r = new OpRunner(context, close, { ...opts, allowedDomains: allowed });
       await first.setViewportSize(vp).catch(() => {});
       await installNavigationGuard(context, allowed, (h) => r.blocked.push(h));
       r.register(first);
