@@ -28,6 +28,8 @@ export interface LocalRun {
   finalScreenshot(fullPage?: boolean): Promise<{ path: string; base64: string } | null>;
   /** Page facts measured by the MCP (size, overflow, visible text). Call before end(). */
   finalFacts(): ReturnType<OpRunner['finalFacts']>;
+  /** Stop the browser and return the run's video (.webm, copied under ~/.debugg-ai/captures, mode 0600). Null when recording was off or produced nothing. Call after the final screenshot and facts. */
+  finishRecording(): Promise<{ path: string; format: 'webm'; bytes: number; pages: number } | null>;
 }
 
 /**
@@ -150,6 +152,12 @@ export function mergeServerAllowedDomains(allowed: string[], serverList: unknown
   }
 }
 
+function ensureCaptures(): string {
+  const dir = path.join(debuggHome(), 'captures');
+  ensurePrivateDir(dir);
+  return dir;
+}
+
 export async function prepareLocalRun(args: {
   client: DebuggAIServerClient;
   input: TestPageChangesInput;
@@ -175,7 +183,8 @@ export async function prepareLocalRun(args: {
   // Mutable on purpose: stored credentials are decrypted into it once the session exists.
   const liveSecrets: Record<string, string> = { ...secrets };
   const keys = generateSessionKeys();
-  const runnerP = OpRunner.open({ allowedDomains: allowed, headless, useProfile: !!input.useProfile, userChrome: input.userChrome, secrets: liveSecrets, screenshots: screenshotsMode, signal, viewport: input.viewport });
+  const recordDir = input.recordVideo === false ? undefined : fs.mkdtempSync(path.join(ensureCaptures(), 'rec-'));
+  const runnerP = OpRunner.open({ recordVideoDir: recordDir, allowedDomains: allowed, headless, useProfile: !!input.useProfile, userChrome: input.userChrome, secrets: liveSecrets, screenshots: screenshotsMode, signal, viewport: input.viewport });
   runnerP.catch(() => {});
   let created: CreateSessionResponse;
   try {
@@ -250,6 +259,18 @@ export async function prepareLocalRun(args: {
       }).catch((err) => { logger.warn(`local executor session failed: ${err instanceof Error ? err.message : err}`); return { ended: 'lease_lost' as SessionEnd, commandsRun: 0 }; });
     },
     finalFacts() { return runner.finalFacts(); },
+    async finishRecording() {
+      if (!recordDir) return null;
+      const files = await runner.finishRecording();
+      try {
+        const first = files[0];
+        if (!first || !fs.existsSync(first)) return null;
+        const dest = path.join(ensureCaptures(), `check-${Date.now()}-${Math.random().toString(16).slice(2, 8)}.webm`);
+        fs.copyFileSync(first, dest);
+        fs.chmodSync(dest, 0o600);
+        return { path: dest, format: 'webm' as const, bytes: fs.statSync(dest).size, pages: files.length };
+      } finally { fs.rmSync(recordDir, { recursive: true, force: true }); }
+    },
     async finalScreenshot(fullPage?: boolean) {
       const buf = await runner.finalScreenshot(!!fullPage);
       if (!buf) return null;
@@ -261,9 +282,11 @@ export async function prepareLocalRun(args: {
     },
     async end() {
       signal.removeEventListener('abort', onAbort);
-      if (!running) { await runner.close(); return { ended: 'not_started' as const, commandsRun: 0 }; }
-      stop.abort();
-      return running;
+      try {
+        if (!running) { await runner.close(); return { ended: 'not_started' as const, commandsRun: 0 }; }
+        stop.abort();
+        return await running;
+      } finally { if (recordDir) fs.rmSync(recordDir, { recursive: true, force: true }); }
     },
   };
 }

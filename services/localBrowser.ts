@@ -148,8 +148,10 @@ export const HEADED_QUIET_ARGS = ['--start-minimized', '--window-position=-32000
 /** Chrome flags that make a cloned everyday profile's cookies readable: Playwright's defaults swap in a mock keychain. */
 export const USER_CHROME_IGNORE_DEFAULT_ARGS = ['--use-mock-keychain', '--password-store=basic'];
 
-export async function launch(opts: { headless: boolean; useProfile: boolean; viewport?: { width: number; height: number }; userChrome?: string; allowedDomains?: string[] }) {
+export async function launch(opts: { headless: boolean; useProfile: boolean; viewport?: { width: number; height: number }; userChrome?: string; allowedDomains?: string[]; recordVideoDir?: string }) {
   const pw = await loadPlaywright();
+  const vp = opts.viewport ?? { width: 1280, height: 800 };
+  const video = opts.recordVideoDir ? { recordVideo: { dir: opts.recordVideoDir, size: vp } } : {};
   let target: LaunchTarget | undefined;
   try {
     target = await launchTarget(pw);
@@ -166,7 +168,7 @@ export async function launch(opts: { headless: boolean; useProfile: boolean; vie
           ...base, args: [...((base as { args?: string[] }).args ?? []), `--profile-directory=${clone.profileDirectory}`],
           // Off macOS only: there the copy's cookies are re-added below, and dropping the mock keychain
           // would make Chrome for Testing prompt for a keychain item of its own.
-          ...(process.platform === 'darwin' ? {} : { ignoreDefaultArgs: USER_CHROME_IGNORE_DEFAULT_ARGS }), viewport: opts.viewport ?? { width: 1280, height: 800 },
+          ...(process.platform === 'darwin' ? {} : { ignoreDefaultArgs: USER_CHROME_IGNORE_DEFAULT_ARGS }), viewport: vp, ...video,
         });
         if (cookies.length) await context.addCookies(cookies);
         await installRefreshGuard(context as never);   // never rotate the real login's refresh token
@@ -176,11 +178,11 @@ export async function launch(opts: { headless: boolean; useProfile: boolean; vie
     if (opts.useProfile) {
       const dir = profileDir();
       ensurePrivateDir(dir);
-      const context = await pw.chromium.launchPersistentContext(dir, { ...base, viewport: opts.viewport ?? { width: 1280, height: 800 } });
+      const context = await pw.chromium.launchPersistentContext(dir, { ...base, viewport: vp, ...video });
       return { context, close: () => context.close() };
     }
     const browser = await pw.chromium.launch(base);
-    const context = await browser.newContext({ viewport: opts.viewport ?? { width: 1280, height: 800 } });
+    const context = await browser.newContext({ viewport: vp, ...video });
     return { context, close: () => browser.close() };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

@@ -97,6 +97,8 @@ export const TestPageChangesInputSchema = z.object({
   headless: z.boolean().optional(),
   // browser:'local' only: capture the whole scrollable page for the final screenshot, not just the viewport.
   fullPageScreenshot: z.boolean().optional(),
+  // browser:'local' only: record the run as a .webm video saved under ~/.debugg-ai/captures (the response's localRecording.path). On unless set to false.
+  recordVideo: z.boolean().optional(),
   // browser:'local' only: window size, e.g. { width: 390, height: 844 } for a phone layout. Default 1280x800.
   viewport: z.object({ width: z.number().int().min(200).max(4000), height: z.number().int().min(200).max(4000) }).strict().optional(),
   // OPT-IN ONLY, never the default and never implied by useProfile: run against a throwaway COPY of this machine's real Chrome profile (name or directory, e.g. "Default"). Requires allowedDomains.

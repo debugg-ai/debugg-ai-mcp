@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- The `mcp:global` script no longer carries an API key; it reads `DEBUGGAI_API_KEY` from your environment.
+
 ### Fixed — `loginSummary` on an already signed-in page
 - A URL-prefilled sign-in or restored session leaves no login form to submit. When the server marks such a record `alreadySignedIn`, `loginSummary` says `signedIn: true` and counts it under `alreadySignedIn`.
 

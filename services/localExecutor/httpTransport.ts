@@ -67,7 +67,8 @@ export class HttpExecutorTransport implements ExecutorTransport {
   }
   async postResults(results: CommandResult[]): Promise<void> { await this.req('POST', EXECUTOR_PATHS.results(this.o.sessionId), { results }); }
   async heartbeat(): Promise<{ cancel: boolean; drain: boolean }> {
-    const r = (await this.req('POST', EXECUTOR_PATHS.heartbeat(this.o.sessionId), {})) as { cancel?: boolean; drain?: boolean } | null;
+    // A heartbeat that hangs would hide a dead link behind an open socket; bound it so the failure is seen and logged.
+    const r = (await this.req('POST', EXECUTOR_PATHS.heartbeat(this.o.sessionId), {}, AbortSignal.timeout(15_000))) as { cancel?: boolean; drain?: boolean } | null;
     return { cancel: !!r?.cancel, drain: !!r?.drain };
   }
 }
