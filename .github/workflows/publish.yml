@@ -133,22 +133,33 @@ jobs:
       if: steps.version_check.outputs.should_publish == 'true'
       run: npm publish --access public
 
+    # Real release notes: the commits since the previous tag (and CHANGELOG.md
+    # promoted/updated in step), from the shared action. Never a pointer.
+    - name: Build release notes
+      id: notes
+      if: steps.version_check.outputs.should_publish == 'true'
+      uses: qosha1/release-notes@v1
+      with:
+        tag: v${{ steps.version_check.outputs.package_version }}
+        changelog: CHANGELOG.md
+
+    - name: Commit CHANGELOG
+      if: steps.version_check.outputs.should_publish == 'true'
+      run: |
+        if git diff --quiet -- CHANGELOG.md; then exit 0; fi
+        git add CHANGELOG.md
+        git commit -m "docs: changelog for ${{ steps.version_check.outputs.package_version }}"
+        git fetch origin main
+        git rebase origin/main
+        git push origin HEAD:main
+
     - name: Create GitHub Release
       if: steps.version_check.outputs.should_publish == 'true'
       uses: softprops/action-gh-release@v2
       with:
         tag_name: v${{ steps.version_check.outputs.package_version }}
         name: Release v${{ steps.version_check.outputs.package_version }}
-        body: |
-          Release of ${{ steps.version_check.outputs.package_name }} version ${{ steps.version_check.outputs.package_version }}
-
-          ## Changes
-          See [CHANGELOG.md](https://github.com/debugg-ai/debugg-ai-mcp/blob/main/CHANGELOG.md) for details.
-
-          ## Installation
-          ```bash
-          npx ${{ steps.version_check.outputs.package_name }}
-          ```
+        body_path: ${{ steps.notes.outputs.notes-path }}
         draft: false
         prerelease: false
 
