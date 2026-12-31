@@ -100,8 +100,13 @@ function readJsonBody(req: IncomingMessage): Promise<unknown> {
 export async function startHttpServer(opts: HttpServerOptions): Promise<HttpServer> {
   const { port, buildServer, logger, verifyToken = verifyHostedToken } = opts;
 
-  const httpServer = createServer(async (req: IncomingMessage, res: ServerResponse) => {
-    const path = new URL(req.url || '/', 'http://localhost').pathname;
+  const handle = async (req: IncomingMessage, res: ServerResponse) => {
+    let path: string;
+    try {
+      path = new URL(req.url || '/', 'http://localhost').pathname;
+    } catch {
+      return sendJson(res, 404, { error: 'not_found' }); // e.g. `GET //`
+    }
 
     // ECS / LB health check — no auth.
     if (path === '/health' && req.method === 'GET') {
@@ -160,6 +165,14 @@ export async function startHttpServer(opts: HttpServerOptions): Promise<HttpServ
     }
 
     sendJson(res, 404, { error: 'not_found' });
+  };
+
+  // No request may take the process down.
+  const httpServer = createServer((req, res) => {
+    handle(req, res).catch((error) => {
+      logger.error('HTTP request failed', { error: error instanceof Error ? error.message : String(error) });
+      if (!res.headersSent) sendJson(res, 500, { error: 'internal_error' });
+    });
   });
 
   await new Promise<void>((resolve) => httpServer.listen(port, resolve));
