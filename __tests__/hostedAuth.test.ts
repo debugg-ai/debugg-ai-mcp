@@ -6,8 +6,8 @@
  * 127.0.0.1 that counts every TCP connection made to it.
  */
 
-import { createServer, Server as HttpServer } from 'node:http';
-import { createServer as createTcpServer, Server as TcpServer, AddressInfo } from 'node:net';
+import { createServer, request as httpRequest, Server as HttpServer } from 'node:http';
+import { connect, createServer as createTcpServer, Server as TcpServer, AddressInfo, Socket } from 'node:net';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { startHttpServer } from '../httpServer.js';
@@ -159,6 +159,36 @@ describe('hosted transport: token first, never its own localhost', () => {
       expect(connects).toBe(1);
     } finally {
       process.env.DEBUGGAI_MCP_TRANSPORT = 'http';
+    }
+  });
+
+  test.each(['//', '///', '//[', '//%'])('malformed path GET %s → 404 and the server stays up', async (path) => {
+    const { port } = mcp.address() as AddressInfo;
+    const status = await new Promise<number>((resolve, reject) => {
+      httpRequest({ host: '127.0.0.1', port, path, timeout: 2000 }, (res) => { res.resume(); resolve(res.statusCode!); })
+        .on('timeout', function (this: any) { this.destroy(new Error('no answer')); })
+        .on('error', reject)
+        .end();
+    });
+    expect(status).toBe(404);
+    expect((await fetch(`${base}/health`)).status).toBe(200);
+  });
+
+  test('many slow fake-token uploads do not 503 a valid caller', async () => {
+    const { port } = mcp.address() as AddressInfo;
+    const slow = await Promise.all(Array.from({ length: 40 }, () => new Promise<Socket>((resolve) => {
+      const s = connect(port, '127.0.0.1', () => {
+        s.write('POST /mcp HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer fake\r\nContent-Type: application/json\r\nContent-Length: 1000\r\n\r\n{"a":');
+        resolve(s);
+      });
+      s.on('error', () => {});
+    })));
+    try {
+      await new Promise((r) => setTimeout(r, 300));
+      const r = await rpc(GOOD, 'tools/list');
+      expect(r.status).toBe(200);
+    } finally {
+      slow.forEach((s) => s.destroy());
     }
   });
 
