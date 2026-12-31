@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- The `mcp:global` script no longer carries API keys; it reads `DEBUGGAI_API_KEY` and `POSTHOG_API_KEY` from your environment.
+
 ### Security — hosted HTTP transport hardening (3.5.x patch line)
 
 - Run screenshots are fetched only from our artifact hosts (https, no redirects, 15 MB and `image/*` cap); other URLs named by workflow output are ignored. Extra hosts: `DEBUGGAI_ARTIFACT_HOSTS`.
