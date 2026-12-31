@@ -7,7 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Security — hosted HTTP transport hardening (3.5.x patch line)
+## [3.5.4]
+
+### Security — hosted HTTP transport
+
+- The bearer token is checked with the backend before a request body is read or anything is dispatched: rejected → 401, backend unreachable → 503.
+- The hosted server never probes, tunnels or connects to a local or private address, whoever asks. stdio is unchanged.
+- A malformed path such as `GET //` answers 404 instead of crashing the server.
+
+### Security — hosted HTTP transport hardening (#147)
 
 - Run screenshots are fetched only from our artifact hosts (https, no redirects, 15 MB and `image/*` cap); other URLs named by workflow output are ignored. Extra hosts: `DEBUGGAI_ARTIFACT_HOSTS`.
 - HTTP request bodies are capped per chunk before buffering, with at most 16 bodies read at once (413 / 503).

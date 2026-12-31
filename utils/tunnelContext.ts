@@ -9,6 +9,8 @@
 
 import { tunnelManager } from '../services/ngrok/tunnelManager.js';
 import { isLocalhostUrl, replaceTunnelUrls, extractLocalhostPort } from './urlParser.js';
+import { HOSTED_PRIVATE_TARGET_MESSAGE, isHostedTransport, isPrivateOrLocalUrl } from './privateHost.js';
+import { MCPError, MCPErrorCode } from '../types/index.js';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -38,6 +40,9 @@ export function resolveTargetUrl(input: { url: string }): string {
  * Call this right after resolving the target URL — before any backend call.
  */
 export function buildContext(originalUrl: string): TunnelContext {
+  if (isHostedTransport() && isPrivateOrLocalUrl(originalUrl)) {
+    throw new MCPError(MCPErrorCode.VALIDATION_ERROR, HOSTED_PRIVATE_TARGET_MESSAGE);
+  }
   return {
     originalUrl,
     isLocalhost: isLocalhostUrl(originalUrl),
