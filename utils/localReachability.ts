@@ -16,6 +16,7 @@
  */
 
 import { createConnection } from 'node:net';
+import { HOSTED_PRIVATE_TARGET_MESSAGE, isHostedTransport } from './privateHost.js';
 import { getControlProbe } from '../services/tunnel/probeRegistry.js';
 import type { ProbeResult } from '../services/tunnel/protocol/index.js';
 
@@ -50,6 +51,9 @@ export async function probeLocalPort(
   const host = opts.host ?? '127.0.0.1';
   const timeoutMs = opts.timeoutMs ?? 1500;
   const started = Date.now();
+
+  // The hosted server never dials its own loopback or network (utils/privateHost.ts).
+  if (isHostedTransport()) return { reachable: false, code: 'UNKNOWN', detail: HOSTED_PRIVATE_TARGET_MESSAGE, elapsedMs: 0 };
 
   return new Promise((resolve) => {
     const socket = createConnection({ host, port, timeout: timeoutMs });

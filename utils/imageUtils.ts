@@ -3,6 +3,23 @@
  */
 
 import axios from 'axios';
+import http from 'node:http';
+import https from 'node:https';
+import { HOSTED_PRIVATE_TARGET_MESSAGE, isHostedTransport, isPrivateOrLocalUrl, publicOnlyLookup } from './privateHost.js';
+
+/** Hosted: the first URL, every redirect and every resolved address must be public. */
+function hostedFetchGuard(url: string) {
+  const assertPublic = (target: string) => {
+    if (isPrivateOrLocalUrl(target)) throw new Error(HOSTED_PRIVATE_TARGET_MESSAGE);
+  };
+  assertPublic(url);
+  return {
+    proxy: false as const,
+    httpAgent: new http.Agent({ lookup: publicOnlyLookup }),
+    httpsAgent: new https.Agent({ lookup: publicOnlyLookup }),
+    beforeRedirect: (options: Record<string, any>) => assertPublic(options.href),
+  };
+}
 
 /**
  * Fetch an image from a URL and return its base64-encoded data + MIME type.
@@ -16,6 +33,7 @@ export async function fetchImageAsBase64(
       responseType: 'arraybuffer',
       timeout: 15_000,
       headers: { Accept: 'image/*' },
+      ...(isHostedTransport() ? hostedFetchGuard(url) : {}),
     });
     const buffer = Buffer.from(response.data);
     const base64 = buffer.toString('base64');

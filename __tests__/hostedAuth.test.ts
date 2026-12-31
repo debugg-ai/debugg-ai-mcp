@@ -16,6 +16,10 @@ import { runTestSuiteHandler } from '../handlers/runTestSuiteHandler.js';
 import { validateInput } from '../utils/validation.js';
 import { createErrorResponse } from '../utils/errors.js';
 import { _resetConfigForTest } from '../config/index.js';
+import { fetchImageAsBase64 } from '../utils/imageUtils.js';
+import { buildContext } from '../utils/tunnelContext.js';
+import { probeLocalPort } from '../utils/localReachability.js';
+import { publicOnlyLookup } from '../utils/privateHost.js';
 
 const noopLogger = { info() {}, warn() {}, error() {}, debug() {}, child() { return this; } } as any;
 const UUID = '11111111-1111-4111-8111-111111111111';
@@ -133,6 +137,29 @@ describe('hosted transport: token first, never its own localhost', () => {
     expect(r.text).toContain('hosted MCP server cannot reach local or private addresses');
     expect(connects).toBe(0);
     expect(backendCalls.filter((c) => c !== 'GET /api/v1/users/me/')).toEqual([]);
+  });
+
+  test('hosted image fetch never dials a local address', async () => {
+    expect(await fetchImageAsBase64(`http://127.0.0.1:${victimPort}/x.png`)).toBeNull();
+    expect(await fetchImageAsBase64(`http://localhost:${victimPort}/x.png`)).toBeNull();
+    expect(connects).toBe(0);
+  });
+
+  test('a name resolving to a local address is refused at lookup (redirects, rebinding)', async () => {
+    const error = await new Promise<Error | null>((resolve) => publicOnlyLookup('localhost', { all: true }, (err: Error | null) => resolve(err)));
+    expect(error?.message).toContain('cannot reach local or private addresses');
+  });
+
+  test('stdio still probes localhost', async () => {
+    process.env.DEBUGGAI_MCP_TRANSPORT = 'stdio';
+    try {
+      expect(buildContext(`http://localhost:${victimPort}`).isLocalhost).toBe(true);
+      expect((await probeLocalPort(victimPort)).reachable).toBe(true);
+      await new Promise((r) => setTimeout(r, 100));
+      expect(connects).toBe(1);
+    } finally {
+      process.env.DEBUGGAI_MCP_TRANSPORT = 'http';
+    }
   });
 
   test('valid token still lists tools', async () => {
