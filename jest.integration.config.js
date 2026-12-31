@@ -19,6 +19,7 @@ export default {
   testMatch: [
     '**/__tests__/integration/**/*.test.ts'
   ],
+  setupFiles: ['<rootDir>/__tests__/noProd.ts'],
   setupFilesAfterEnv: ['<rootDir>/__tests__/integration/setup.ts'],
   testTimeout: 90000, // 90 seconds for integration tests
   verbose: true,
