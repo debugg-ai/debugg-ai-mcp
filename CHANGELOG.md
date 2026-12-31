@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
-- The `mcp:global` script no longer carries API keys; it reads `DEBUGGAI_API_KEY` and `POSTHOG_API_KEY` from your environment.
+- The `mcp:global` script no longer carries an API key; it reads `DEBUGGAI_API_KEY` from your environment.
 
 ### Security — hosted HTTP transport hardening (3.5.x patch line)
 
