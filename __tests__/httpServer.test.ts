@@ -47,7 +47,7 @@ describe('HTTP transport (integration)', () => {
   let base: string;
 
   beforeAll(async () => {
-    server = await startHttpServer({ port: 0, buildServer: buildStubServer, logger: noopLogger });
+    server = await startHttpServer({ port: 0, buildServer: buildStubServer, logger: noopLogger, verifyToken: async () => 'valid' });
     const { port } = server.address() as AddressInfo;
     base = `http://127.0.0.1:${port}`;
   });

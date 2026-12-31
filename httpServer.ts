@@ -6,9 +6,11 @@
  *
  * Auth model — the MCP server is an OAuth **Resource Server**:
  *   - Every /mcp request must carry `Authorization: Bearer <token>`.
- *   - The token is stashed per-request (AsyncLocalStorage) and used as the
- *     backend credential; api.debugg.ai is the real validator (a bad token 401s
- *     on the first backend call). No token verification keys live here.
+ *   - The token is checked with api.debugg.ai BEFORE any MCP request is
+ *     dispatched (utils/hostedAuth.ts): rejected → 401, backend unreachable →
+ *     503. No token verification keys live here.
+ *   - It is then stashed per-request (AsyncLocalStorage) and used as the
+ *     backend credential.
  *   - Missing token → 401 + `WWW-Authenticate: Bearer resource_metadata=...`,
  *     and we serve RFC 9728 metadata at /.well-known/oauth-protected-resource
  *     pointing clients at api.debugg.ai to run the OAuth flow.
@@ -21,12 +23,15 @@ import { createServer, IncomingMessage, ServerResponse, Server as HttpServer } f
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { runWithApiKey } from './utils/requestContext.js';
+import { TokenVerifier, verifyHostedToken } from './utils/hostedAuth.js';
 import { Logger } from './utils/index.js';
 
 export interface HttpServerOptions {
   port: number;
   buildServer: () => Server;
   logger: Logger;
+  /** Defaults to asking the backend. */
+  verifyToken?: TokenVerifier;
 }
 
 const PUBLIC_URL = (process.env.DEBUGGAI_MCP_PUBLIC_URL || 'https://mcp.debugg.ai').replace(/\/+$/, '');
@@ -93,10 +98,15 @@ function readJsonBody(req: IncomingMessage): Promise<unknown> {
 
 /** Start the stateless Streamable HTTP server. Resolves to the listening server. */
 export async function startHttpServer(opts: HttpServerOptions): Promise<HttpServer> {
-  const { port, buildServer, logger } = opts;
+  const { port, buildServer, logger, verifyToken = verifyHostedToken } = opts;
 
-  const httpServer = createServer(async (req: IncomingMessage, res: ServerResponse) => {
-    const path = new URL(req.url || '/', 'http://localhost').pathname;
+  const handle = async (req: IncomingMessage, res: ServerResponse) => {
+    let path: string;
+    try {
+      path = new URL(req.url || '/', 'http://localhost').pathname;
+    } catch {
+      return sendJson(res, 404, { error: 'not_found' }); // e.g. `GET //`
+    }
 
     // ECS / LB health check — no auth.
     if (path === '/health' && req.method === 'GET') {
@@ -113,6 +123,17 @@ export async function startHttpServer(opts: HttpServerOptions): Promise<HttpServ
       if (!token) {
         logger.info('HTTP MCP request without bearer token → 401');
         return unauthorized(res);
+      }
+
+      // Before the body is read or a server is built: a bad token learns nothing.
+      const verdict = await verifyToken(token).catch(() => 'unavailable' as const);
+      if (verdict === 'invalid') {
+        logger.info('HTTP MCP request with a rejected bearer token → 401');
+        return unauthorized(res);
+      }
+      if (verdict !== 'valid') {
+        logger.warn('HTTP MCP request refused: the token could not be checked with the backend');
+        return sendJson(res, 503, { error: 'temporarily_unavailable' }, { 'Retry-After': '5' });
       }
 
       let body: unknown;
@@ -144,6 +165,14 @@ export async function startHttpServer(opts: HttpServerOptions): Promise<HttpServ
     }
 
     sendJson(res, 404, { error: 'not_found' });
+  };
+
+  // No request may take the process down.
+  const httpServer = createServer((req, res) => {
+    handle(req, res).catch((error) => {
+      logger.error('HTTP request failed', { error: error instanceof Error ? error.message : String(error) });
+      if (!res.headersSent) sendJson(res, 500, { error: 'internal_error' });
+    });
   });
 
   await new Promise<void>((resolve) => httpServer.listen(port, resolve));
