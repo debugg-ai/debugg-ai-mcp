@@ -54,7 +54,7 @@ describe('config.api.key request scoping', () => {
 
   test('other config fields are unaffected by the override', () => {
     runWithApiKey('req-token', () => {
-      expect(config.api.baseUrl).toContain('debugg.ai');
+      expect(config.api.baseUrl).toBe(process.env.DEBUGGAI_API_URL || 'https://api.debugg.ai');
       expect(config.api.tokenType).toBeDefined();
     });
   });
